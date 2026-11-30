@@ -173,3 +173,19 @@ test('Tetapan > Paparan peta: baris "Peta vektor" menunjuk enjin semasa dan menu
     assert.strictEqual(await page.evaluate(() => !!window.__GL), false);
   } finally { await close(); }
 });
+
+test('vektor: penanda peta (kereta) berada DI BAWAH panel & helaian — tidak terapung di atas panel "Where to?" (aduan iPhone 30 Nov 2026)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const r = await page.evaluate(() => {
+      const home = document.getElementById('home').getBoundingClientRect();
+      const x = home.left + home.width / 2, y = home.top + 60, c = map.getContainer().getBoundingClientRect();
+      const ll = map._ml.unproject([x - c.left, y - c.top]);
+      L.marker([ll.lat, ll.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'zz', iconSize: [40, 40], html: '<b>x</b>' }) }).addTo(map);
+      const el = document.elementFromPoint(x, y);
+      return { inPanel: document.getElementById('home').contains(el), tag: el && (el.className || el.tagName) };
+    });
+    assert.strictEqual(r.inPanel, true, 'elemen di atas panel: ' + r.tag);
+  } finally { await close(); }
+});
