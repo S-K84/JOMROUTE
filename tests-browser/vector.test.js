@@ -333,3 +333,23 @@ test('Tetapan: menghidupkan semula "Peta vektor" membersihkan kegagalan lama dan
     assert.strictEqual(await page.evaluate(() => [localStorage.getItem('jk_engine'), localStorage.getItem('jk_glfail')].join('|')), '|');
   } finally { await close(); }
 });
+
+// ---- Garis laluan mesti di ATAS jalan jejantas (rakaman iPhone 30 Nov 2026: garis biru putus di persimpangan).
+// Gaya liberty sebenar: simbol pertama = road_one_way_arrow (indeks 64, anak panah sehala); 20 lapisan bridge_* (74-93) datang SELEPAS itu.
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: garis laluan diselit sebelum lapisan TULISAN pertama (bukan sebarang simbol), supaya jejantas tidak menutupnya`, async () => {
+  const { page, close } = await open(file, null, { vector: true });
+  try {
+    await ready(page);
+    const r = await page.evaluate(() => {
+      const f = window.__glColor.routeSlot;
+      const L = (id, type, layout) => ({ id, type, layout: layout || {} });
+      return {
+        liberty: f([L('road', 'line'), L('arrow', 'symbol', { 'icon-image': 'oneway' }), L('bridge_motorway', 'line'), L('label', 'symbol', { 'text-field': '{name}' })]),
+        tiadaTulisan: f([L('road', 'line'), L('arrow', 'symbol', { 'icon-image': 'oneway' })]),
+        kosong: f([]) };
+    });
+    assert.strictEqual(r.liberty, 'label', 'dahulu: arrow (jejantas menutup garis)');
+    assert.strictEqual(r.tiadaTulisan, undefined);
+    assert.strictEqual(r.kosong, undefined);
+  } finally { await close(); }
+});

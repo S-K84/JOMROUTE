@@ -967,7 +967,13 @@
     if (typeof v === 'string') { var p = parseColor(v); return p ? f(p) : v; }
     return Array.isArray(v) ? v.map(function (x) { return walk(x, f); }) : v;
   }
-  window.__glColor = { walk: walk, fill: fill, line: line, textLight: textLight, halo: halo };
+  // Selit garis laluan sebelum lapisan TULISAN pertama, bukan sebarang simbol: dalam gaya liberty simbol pertama ialah anak panah sehala (indeks 64)
+  // dan 20 lapisan jejantas bridge_* (74-93) datang selepasnya, jadi jejantas menutup garis biru (30 Nov 2026).
+  function routeSlot(layers) {
+    var l = layers.filter(function (x) { return x.type === 'symbol' && x.layout && x.layout['text-field']; })[0];
+    return l && l.id;
+  }
+  window.__glColor = { walk: walk, fill: fill, line: line, textLight: textLight, halo: halo, routeSlot: routeSlot };
   window.__glDark = function (on) { window.__glWantDark = !!on; if (window.__glMap) window.__glMap.setDark(on); };
 
   function Ev() { this._h = {}; }
@@ -1161,12 +1167,12 @@
     this._map = map; this._h = this._h || {};
     map._lines.push(this);
     map._run(function () {
-      var sym = ml.getStyle().layers.filter(function (l) { return l.type === 'symbol'; })[0];   // di bawah tulisan peta
+      var slot = routeSlot(ml.getStyle().layers);   // di bawah tulisan peta, di atas semua jalan
       ml.addSource(self._id, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString',
         coordinates: self._pts.map(function (p) { return [p.lng, p.lat]; }) } } });
       ml.addLayer({ id: self._id, type: 'line', source: self._id, layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': o.color || '#3388ff', 'line-width': o.weight || 3, 'line-opacity': o.opacity == null ? 1 : o.opacity } },
-      sym && sym.id);
+      slot);
     });
   };
   Line.prototype._rm = function () {
