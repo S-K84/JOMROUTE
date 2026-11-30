@@ -54,6 +54,9 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"
     onerror="this.onerror=null; this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
+    integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="anonymous"
+    onerror="this.onerror=null; this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <script>
@@ -77,9 +80,20 @@
       __cdnTag('https:\/\/cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js', __SRI_R);
     }
   </script>
+  <!-- Peta vektor (MapLibre GL 5.24.1, dipin + SRI). Hanya dimuat bila enjin vektor dikehendaki. Jika gagal dimuat atau
+       tiada WebGL2, peta gambar (Leaflet di atas) digunakan secara automatik. Pilihan disimpan dalam jk_engine. -->
+  <script>
+    window.__WANT_GL = true;
+    try { if (localStorage.getItem('jk_engine') === 'raster') window.__WANT_GL = false; } catch (e) {}
+    window.__SRI_M = 'sha256-qcniqjbU1bY7Ex8nwScvGiiIPu7MDt3R4Nv65AM7x8k=';
+    if (window.__WANT_GL) __cdnTag('https:\/\/unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js', __SRI_M);
+  </script>
+  <script>
+    if (window.__WANT_GL && !window.maplibregl) __cdnTag('https:\/\/cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js', __SRI_M);
+  </script>
   <script>
     // Buang pembantu document.write selepas digunakan (pertahanan berlapis)
-    try { delete window.__cdnTag; delete window.__SRI_L; delete window.__SRI_R; } catch (e) {}
+    try { delete window.__cdnTag; delete window.__SRI_L; delete window.__SRI_R; delete window.__SRI_M; } catch (e) {}
   </script>
   <style>
     /* ---------- Token warna (cerah / gelap) ---------- */
@@ -111,6 +125,7 @@
     /* Peta malam: DIMALAPKAN, bukan diterbalikkan. invert() menjadikan jalan putih hitam di atas latar yang juga gelap —
        pemilik hanya nampak tulisan pada waktu malam. Malap: jalan kekal lebih cerah daripada latar, warna lebuh raya kekal. */
     body.dark-map .leaflet-tile-pane { filter:brightness(.48) contrast(1.5) saturate(.7); }
+    body.dark-map .maplibregl-canvas { filter:brightness(.48) contrast(1.5) saturate(.7); }
     body.dark-map #map { background:#1c2028; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     html,body { margin:0; height:100%; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -134,7 +149,7 @@
     body[data-mode="nav"] #btnAlong { display:flex; top:calc(var(--nav-h, 120px) + 78px); }
     body[data-mode="nav"] #btnShareTrip { display:flex; top:calc(var(--nav-h, 120px) + 144px); }
     /* Atribusi OpenStreetMap (wajib kelihatan) — di bawah butang kanan semasa navigasi */
-    body[data-mode="nav"] .leaflet-top.leaflet-right { top:calc(var(--nav-h, 120px) + 206px); }
+    body[data-mode="nav"] .leaflet-top.leaflet-right, body[data-mode="nav"] .maplibregl-ctrl-top-right { top:calc(var(--nav-h, 120px) + 206px); }
     /* Pil status: berkongsi / titik singgah (kiri, bawah kompas) */
     #navPills { position:absolute; z-index:1000; left:16px; top:calc(env(safe-area-inset-top) + 148px); display:flex;
       flex-direction:column; align-items:flex-start; gap:8px; }
@@ -353,7 +368,7 @@
       body[data-mode="nav"] #btnShareTrip { top:calc(env(safe-area-inset-top) + 126px); }
       body[data-mode="nav"] .ctl { width:50px; height:50px; right:calc(14px + env(safe-area-inset-right)); }
       body[data-mode="nav"] #btnCompass { left:14px; right:auto; }
-      body[data-mode="nav"] .leaflet-top.leaflet-right { top:calc(env(safe-area-inset-top) + 6px); right:72px; }
+      body[data-mode="nav"] .leaflet-top.leaflet-right, body[data-mode="nav"] .maplibregl-ctrl-top-right { top:calc(env(safe-area-inset-top) + 6px); right:72px; }
       body[data-mode="nav"] .floor { left:calc(min(420px, 50vw) + 14px); right:calc(14px + env(safe-area-inset-right)); bottom:12px; }
       body[data-mode="nav"] #street { display:none; }
       body[data-mode="nav"] #askCard { left:auto; right:80px; width:min(400px, 45vw); bottom:12px; }
@@ -517,9 +532,17 @@
        "Leaflet | © OpenStreetMap" kadang-kadang dilukis di BAWAH jubin semasa peta bergerak → muncul-hilang (berkelip).
        translateZ(0) memberi kawalan peta lapisan sendiri di atas jubin. */
     .leaflet-top, .leaflet-bottom { -webkit-transform:translateZ(0); transform:translateZ(0); z-index:1000; }
-    .leaflet-top.leaflet-right { top:calc(env(safe-area-inset-top) + 76px); }
-    body[data-mode="nav"] .leaflet-top.leaflet-right { top:calc(var(--nav-h, 120px) + 72px); }
+    .leaflet-top.leaflet-right, .maplibregl-ctrl-top-right { top:calc(env(safe-area-inset-top) + 76px); }
+    body[data-mode="nav"] .leaflet-top.leaflet-right, body[data-mode="nav"] .maplibregl-ctrl-top-right { top:calc(var(--nav-h, 120px) + 72px); }
     .leaflet-popup-content-wrapper, .leaflet-popup-tip { background:var(--sheet); color:var(--fg); }
+    .maplibregl-popup-content { background:var(--sheet); color:var(--fg); border-radius:12px; padding:12px 14px; font:inherit; }
+    .maplibregl-popup-anchor-top .maplibregl-popup-tip, .maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color:var(--sheet); }
+    .maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color:var(--sheet); }
+    .maplibregl-popup-close-button { font-size:20px; padding:2px 8px; color:var(--fg); }
+    .maplibregl-popup-content button { padding:7px 12px; margin:6px 6px 0 0; border-radius:999px; background:var(--sheet-2); }
+    .jk-tip .maplibregl-popup-content { padding:4px 8px; font-size:12px; }
+    .maplibregl-ctrl-attrib { font-size:10px; }
+    .maplibregl-canvas { touch-action:none; -webkit-user-select:none; user-select:none; }
     .leaflet-popup-content button { padding:7px 12px; margin:6px 6px 0 0; border-radius:999px; background:var(--sheet-2); }
     .pop-muted { color:var(--muted); font-size:13px; }
     /* ---------- Polish UI (UI/UX Pro Max): elevasi 2 lapis, butang lapor jelas, maklum balas tekan, kad laluan ---------- */
@@ -861,6 +884,235 @@
   <div id="netBadge" role="status">📵 Tiada liputan</div>
 
 <script>
+// Peta vektor (MapLibre GL + OpenFreeMap), fasa 1 (saluran uji sahaja). Lapisan keserasian kecil: hanya bahagian API Leaflet yang
+// digunakan app, supaya kod penanda/garis/popup tidak berubah. Zum Leaflet = zum MapLibre + 1; putaran: Leaflet = 360 - MapLibre.
+// Jika MapLibre / WebGL2 tiada, atau gaya peta gagal dimuat → peta lama (Leaflet) digunakan (jk_engine = raster).
+(function () {
+  var ML = window.maplibregl, ok = !!(window.__WANT_GL && ML);
+  try { ok = ok && !!document.createElement('canvas').getContext('webgl2'); } catch (e) { ok = false; }
+  if (!ok) return;
+  window.__GL = true;
+  var STYLE = 'https:\/\/tiles.openfreemap.org/styles/liberty', RAD = Math.PI / 180, FLAG = 'jk_glreload';
+  function fail() {
+    if (window.__glFailed) return;
+    window.__glFailed = true;
+    try { localStorage.setItem('jk_engine', 'raster'); } catch (e) { /* tiada storan */ }
+    var done = window.name.indexOf(FLAG) >= 0;
+    try { done = done || !!sessionStorage.getItem(FLAG); sessionStorage.setItem(FLAG, '1'); sessionStorage.setItem('jk_glnote', '1'); } catch (e) { /* tiada storan */ }
+    window.name += FLAG;
+    if (!done) location.reload();
+  }
+  function ll(a, b) {
+    if (Array.isArray(a)) return { lat: a[0], lng: a[1] };
+    return typeof a === 'object' ? { lat: a.lat, lng: a.lng } : { lat: a, lng: b };
+  }
+  function Pt(x, y) { this.x = x; this.y = y; }
+  Pt.prototype.add = function (a) { return new Pt(this.x + a[0], this.y + a[1]); };
+  function project(l, z) {
+    var s = 256 * Math.pow(2, z), sn = Math.sin(l.lat * RAD);
+    return new Pt((l.lng + 180) / 360 * s, (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * s);
+  }
+  function unproject(p, z) {
+    var s = 256 * Math.pow(2, z), n = Math.PI - 2 * Math.PI * p.y / s;
+    return { lat: 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lng: p.x / s * 360 - 180 };
+  }
+  function Ev() { this._h = {}; }
+  Ev.prototype.on = function (t, f) { (this._h[t] = this._h[t] || []).push(f); return this; };
+  Ev.prototype.fire = function (t, e) { (this._h[t] || []).slice().forEach(function (f) { f(e || {}); }); return this; };
+
+  function Map_(id, o) {
+    Ev.call(this);
+    var self = this, ml = this._ml = new ML.Map({ container: id, style: STYLE, center: [101.6869, 3.139], zoom: 12,
+      attributionControl: false, dragRotate: false, pitchWithRotate: false, maxPitch: 0, touchPitch: false, fadeDuration: 0,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
+    ml.touchZoomRotate.disableRotation();
+    ml.addControl(new ML.AttributionControl({ compact: true }), 'top-right');
+    this.attributionControl = { setPosition: function () {} };
+    this._styled = false; this._q = []; this._lines = []; this._popup = null;
+    ml.on('style.load', function () { self._styled = true; self._q.splice(0).forEach(function (f) { f(); }); });
+    ml.on('load', function () { window.__glReady = true; });
+    ml.on('error', function () { if (!self._styled) fail(); });
+    setTimeout(function () { if (!self._styled) fail(); }, 15000);
+    ml.on('dragstart', function () { cancelAnimationFrame(self._anim); });
+    var lost;
+    ml.getCanvas().addEventListener('webglcontextlost', function () { lost = setTimeout(fail, 3000); });
+    ml.getCanvas().addEventListener('webglcontextrestored', function () { clearTimeout(lost); });
+    ml.on('click', function (e) {   // garis laluan boleh ditekan (toleransi 8 px)
+      var ids = self._lines.filter(function (l) { return l._click; }).map(function (l) { return l._id; })
+        .filter(function (i) { return ml.getLayer(i); });
+      if (!ids.length) return;
+      var f = ml.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ids })[0];
+      var hit = f && self._lines.filter(function (l) { return l._id === f.layer.id; })[0];
+      if (hit) hit.fire('click', {});
+    });
+  }
+  Map_.prototype = Object.create(Ev.prototype);
+  var M = Map_.prototype;
+  M._run = function (f) { if (this._styled) f(); else this._q.push(f); };
+  M.on = function (t, f) {
+    if (t === 'popupopen' || t === 'popupclose') return Ev.prototype.on.call(this, t, f);
+    this._ml.on(t, t === 'click' ? function (e) { f({ latlng: { lat: e.lngLat.lat, lng: e.lngLat.lng }, originalEvent: e.originalEvent }); } : f);
+    return this;
+  };
+  M.getContainer = function () { return this._ml.getContainer(); };
+  M.getZoom = function () { return this._ml.getZoom() + 1; };
+  M.getSize = function () { var c = this.getContainer(); return { x: c.clientWidth, y: c.clientHeight }; };
+  M.getBearing = function () { return (((360 - this._ml.getBearing()) % 360) + 360) % 360; };
+  M.setBearing = function (b) { this._ml.setBearing((360 - b) % 360); return this; };
+  M.project = function (l, z) { return project(ll(l), z == null ? this.getZoom() : z); };
+  M.unproject = function (p, z) { return unproject(p, z == null ? this.getZoom() : z); };
+  M.hasLayer = function (l) { return l._map === this; };
+  M.mouseEventToLatLng = function (ev) {
+    var r = this.getContainer().getBoundingClientRect(), p = this._ml.unproject([ev.clientX - r.left, ev.clientY - r.top]);
+    return { lat: p.lat, lng: p.lng };
+  };
+  M.closePopup = function () { if (this._popup) this._popup.close(); return this; };
+  M.setView = function (c, z, o) {
+    c = ll(c); z = z == null ? this.getZoom() : z;
+    var ml = this._ml, d = o && o.animate !== false && o.pan && o.pan.duration, self = this;
+    cancelAnimationFrame(this._anim);
+    if (!d) { ml.jumpTo({ center: [c.lng, c.lat], zoom: z - 1 }); return this; }
+    var c0 = ml.getCenter(), z0 = ml.getZoom(), t0 = performance.now();
+    var step = function (now) {   // bearing tidak disentuh: rotateTo() mengawalnya
+      var k = Math.min(1, (now - t0) / (d * 1000));
+      ml.jumpTo({ center: [c0.lng + (c.lng - c0.lng) * k, c0.lat + (c.lat - c0.lat) * k], zoom: z0 + (z - 1 - z0) * k });
+      if (k < 1) self._anim = requestAnimationFrame(step);
+    };
+    this._anim = requestAnimationFrame(step);
+    return this;
+  };
+  M.panTo = function (c) { return this.setView(c, this.getZoom(), { pan: { duration: 0.25 } }); };
+  M.fitBounds = function (b, o) {
+    o = o || {};
+    var tl = o.paddingTopLeft || [0, 0], br = o.paddingBottomRight || [0, 0], pd = o.padding || [0, 0], bb = new ML.LngLatBounds();
+    (b.pts || b).forEach(function (p) { p = ll(p); bb.extend([p.lng, p.lat]); });
+    try {
+      this._ml.fitBounds(bb, { animate: false, maxZoom: 18, padding: { left: tl[0] + pd[0], top: tl[1] + pd[1], right: br[0] + pd[0], bottom: br[1] + pd[1] } });
+    } catch (e) { this._ml.jumpTo({ center: bb.getCenter() }); }   // padding lebih besar daripada skrin
+    return this;
+  };
+
+  function Layer() { this._map = null; }
+  Layer.prototype.addTo = function (t) { if (t instanceof Group) t.addLayer(this); else this._add(t); return this; };
+  Layer.prototype.remove = function () { if (this._map) { this._rm(); this._map = null; } return this; };
+
+  function Marker(c, o) {
+    Layer.call(this);
+    this._ll = ll(c); this._o = o = o || {};
+    var el = this._el = document.createElement('div'), self = this;
+    el.style.zIndex = 600 + (o.zIndexOffset || 0);
+    if (o.interactive === false) el.style.pointerEvents = 'none';
+    el.addEventListener('click', function (e) {   // tekan penanda tidak sampai ke peta (seperti Leaflet)
+      e.stopPropagation();
+      if (self._popup) self._togglePopup(); else if (self._tip != null) self._showTip();
+    });
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && self._tip != null) self._showTip(); });
+    this.setIcon(o.icon || divIcon({}));
+  }
+  Marker.prototype = Object.create(Layer.prototype);
+  Marker.prototype.setIcon = function (ic) {
+    var el = this._el, s = ic.iconSize || [12, 12], a = ic.iconAnchor || [s[0] / 2, s[1] / 2];
+    el.className = ic.className || '';
+    el.style.width = s[0] + 'px'; el.style.height = s[1] + 'px';
+    el.innerHTML = ic.html || '';
+    this._a = a;
+    if (this._m) this._m.setOffset([-a[0], -a[1]]);
+    return this;
+  };
+  Marker.prototype._add = function (map) {
+    this._map = map;
+    this._m = new ML.Marker({ element: this._el, anchor: 'top-left', offset: [-this._a[0], -this._a[1]] })
+      .setLngLat([this._ll.lng, this._ll.lat]).addTo(map._ml);
+  };
+  Marker.prototype._rm = function () { this._m.remove(); this._m = null; if (this._pop && this._pop.isOpen()) this._pop.close(); };
+  Marker.prototype.setLatLng = function (c) { this._ll = ll(c); if (this._m) this._m.setLngLat([this._ll.lng, this._ll.lat]); return this; };
+  Marker.prototype.getLatLng = function () { return this._ll; };
+  Marker.prototype.getElement = function () { return this._el; };
+  Marker.prototype.bindPopup = function (c) { this._popup = c; return this; };
+  Marker.prototype._togglePopup = function () {
+    if (this._pop && this._pop.isOpen()) return this._pop.close();
+    if (!this._map) return;
+    var c = typeof this._popup === 'function' ? this._popup() : this._popup;
+    this._pop = new Popup({ offset: [0, -this._a[1]] }).setLatLng(this._ll).setContent(c).openOn(this._map);
+  };
+  Marker.prototype.bindTooltip = function (t) { this._tip = t; return this; };
+  Marker.prototype.setTooltipContent = function (t) { this._tip = t; return this; };
+  Marker.prototype._showTip = function () {
+    if (!this._map) return;
+    var tip = new ML.Popup({ closeButton: false, className: 'jk-tip', offset: [0, -this._a[1] - 2] })
+      .setLngLat([this._ll.lng, this._ll.lat]).setHTML(this._tip).addTo(this._map._ml);
+    setTimeout(function () { tip.remove(); }, 3000);
+  };
+
+  function Popup(o) { Ev.call(this); this._o = o || {}; this._c = ''; this._ll = null; this._p = null; }
+  Popup.prototype = Object.create(Ev.prototype);
+  Popup.prototype.setLatLng = function (c) { this._ll = ll(c); return this; };
+  Popup.prototype.setContent = function (c) { this._c = c; if (this._p) this._p.setHTML(c); return this; };
+  Popup.prototype.isOpen = function () { return !!this._p; };
+  Popup.prototype.openOn = function (map) {
+    var self = this, o = this._o;
+    map.closePopup();
+    this._map = map;
+    this._p = new ML.Popup({ closeButton: o.closeButton !== false, closeOnClick: o.closeOnClick !== false, maxWidth: '300px',
+      className: 'jk-popup', offset: o.offset || [0, 0] }).setLngLat([this._ll.lng, this._ll.lat]).setHTML(this._c).addTo(map._ml);
+    map._popup = this;
+    this._p.on('close', function () {
+      self._p = null; if (map._popup === self) map._popup = null;
+      self.fire('remove'); map.fire('popupclose');
+    });
+    map.fire('popupopen');
+    return this;
+  };
+  Popup.prototype.close = function () { if (this._p) this._p.remove(); return this; };
+
+  function Group() { Layer.call(this); this._l = []; }
+  Group.prototype = Object.create(Layer.prototype);
+  Group.prototype.addLayer = function (l) { this._l.push(l); if (this._map) l._add(this._map); return this; };
+  Group.prototype.removeLayer = function (l) { var i = this._l.indexOf(l); if (i >= 0) this._l.splice(i, 1); l.remove(); return this; };
+  Group.prototype.clearLayers = function () { this._l.splice(0).forEach(function (l) { l.remove(); }); return this; };
+  Group.prototype._add = function (map) { this._map = map; this._l.forEach(function (l) { l._add(map); }); };
+  Group.prototype._rm = function () { this._l.forEach(function (l) { l.remove(); }); };
+
+  var lineN = 0;
+  function Line(pts, o) { Ev.call(this); Layer.call(this); this._pts = pts.map(ll); this._o = o || {}; this._id = 'jkl' + (++lineN); }
+  Line.prototype = Object.create(Layer.prototype);
+  Line.prototype.on = function (t, f) { if (t === 'click') this._click = true; return Ev.prototype.on.call(this, t, f); };
+  Line.prototype.fire = Ev.prototype.fire;
+  Line.prototype._add = function (map) {
+    var self = this, o = this._o, ml = map._ml;
+    this._map = map; this._h = this._h || {};
+    map._lines.push(this);
+    map._run(function () {
+      var sym = ml.getStyle().layers.filter(function (l) { return l.type === 'symbol'; })[0];   // di bawah tulisan peta
+      ml.addSource(self._id, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString',
+        coordinates: self._pts.map(function (p) { return [p.lng, p.lat]; }) } } });
+      ml.addLayer({ id: self._id, type: 'line', source: self._id, layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': o.color || '#3388ff', 'line-width': o.weight || 3, 'line-opacity': o.opacity == null ? 1 : o.opacity } },
+      sym && sym.id);
+    });
+  };
+  Line.prototype._rm = function () {
+    var self = this, ml = this._map._ml, lines = this._map._lines;
+    lines.splice(lines.indexOf(this), 1);
+    this._map._run(function () { if (ml.getLayer(self._id)) ml.removeLayer(self._id); if (ml.getSource(self._id)) ml.removeSource(self._id); });
+  };
+  Line.prototype.bringToBack = function () {
+    var self = this, map = this._map, lines = map._lines;
+    lines.splice(lines.indexOf(this), 1); lines.unshift(this);
+    var next = lines[1];
+    map._run(function () { if (next && map._ml.getLayer(self._id)) map._ml.moveLayer(self._id, next._id); });
+    return this;
+  };
+  Line.prototype.getBounds = function () { return { pts: this._pts }; };
+
+  function divIcon(o) { return { className: o.className || '', iconSize: o.iconSize, iconAnchor: o.iconAnchor, html: o.html }; }
+  window.LL = window.L;   // Leaflet asli (tidak digunakan dalam mod vektor)
+  window.L = { map: function (id, o) { return new Map_(id, o); }, marker: function (c, o) { return new Marker(c, o); },
+    divIcon: divIcon, layerGroup: function () { return new Group(); }, polyline: function (p, o) { return new Line(p, o); },
+    popup: function (o) { return new Popup(o); }, canvas: function () { return {}; }, latLng: ll };
+})();
+</script>
+<script>
 const APP_VERSION = <?!= versionJson ?>;   // dari Code.gs (APP_VERSION)
 
 // Papar ralat di skrin (bukan skrin kosong) supaya mudah dikenal pasti — teks sahaja, tiada HTML pengguna
@@ -1038,7 +1290,7 @@ async function tileFetch(c, url) {
     .then(() => { if (tileStat.count < 0 || ++tileStat.count > TILE_MAX) return tilePrune(c); }).catch(() => {});
   return blob;
 }
-const CachedTiles = L.TileLayer.extend({
+const CachedTiles = window.__GL ? null : L.TileLayer.extend({
   createTile(coords, done) {
     const img = document.createElement('img'), url = this.getTileUrl(coords);
     img.alt = ''; img.setAttribute('role', 'presentation');
@@ -1062,7 +1314,7 @@ const CachedTiles = L.TileLayer.extend({
     return img;
   }
 });
-new CachedTiles('https:\/\/{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+if (!window.__GL) new CachedTiles('https:\/\/{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '&copy; OpenStreetMap',
   keepBuffer: 8,          // simpan lebih banyak jubin di sekeliling: tepi peta tidak kosong sekejap semasa bergerak/berputar
   updateWhenIdle: false   // muat jubin SEMASA peta bergerak (lalai telefon: hanya selepas berhenti → petak kosong muncul)
@@ -1321,6 +1573,8 @@ const EN = {
   'Paparan dan suara menggunakan bahasa yang sama.': 'Screens and voice use the same language.',
   'Halang skrin kunci semasa navigasi': 'Keep screen on during navigation', 'Mod gelap': 'Dark mode', 'Ikut telefon': 'Follow phone',
   'Malam sahaja (7 mlm – 7 pg)': 'Night only (7 pm – 7 am)', 'Sentiasa': 'Always', 'Tidak pernah': 'Never',
+  'Peta vektor (uji)': 'Vector map (test)', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
+  'Peta vektor tidak dapat dimuat. Peta lama digunakan.': 'The vector map could not load. Using the old map.',
   'Kekalkan utara di atas': 'Keep north up', 'Zum automatik': 'Auto zoom', 'Zum keluar bila laju, zum masuk dekat simpang':
     'Zoom out when fast, zoom in near junctions', 'Ikon kenderaan': 'Vehicle icon', 'Anak panah': 'Arrow', 'Kereta': 'Car',
   'Motosikal': 'Motorcycle', 'Jalan kaki': 'Walking', 'Maklumat & lapisan peta': 'Map info & layers', 'Laporan': 'Reports',
@@ -2230,6 +2484,7 @@ function getToggle(k) {
   if (k === 'hidden') return hidden;
   if (k === 'sound') return soundOn;
   if (k === 'northUp') return !state.headingUp;
+  if (k === 'vecMap') return !!window.__GL;
   if (k === 'avoidTolls') return store.get('jk_tol') === '1';
   return !!S[k];
 }
@@ -2362,6 +2617,7 @@ const PAGES = {
     list([choiceRow('dark', 'Mod gelap'),
       canRotate ? sRow({ toggle: 'northUp', label: 'Kekalkan utara di atas' }) : '',
       sRow({ toggle: 'autoZoom', label: 'Zum automatik', sub: 'Zum keluar bila laju, zum masuk dekat simpang' }),
+      window.__WANT_GL !== undefined ? sRow({ toggle: 'vecMap', label: 'Peta vektor (uji)', sub: 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.' }) : '',
       choiceRow('carIcon', 'Ikon kenderaan')]) +
     sec('Maklumat & lapisan peta') +
     list([sRow({ go: 'repTypes', label: 'Laporan', value: S.repTypes.length + ' / ' + Object.keys(TYPES).length }),
@@ -2675,6 +2931,13 @@ function onSettingsClick(e) {
     if (k === 'hidden') setHidden(!hidden);
     else if (k === 'sound') setSound(!soundOn);
     else if (k === 'northUp') setHeadingUp(!state.headingUp);
+    else if (k === 'vecMap') {   // tukar enjin peta, kemudian muat semula
+      try {
+        if (window.__GL) localStorage.setItem('jk_engine', 'raster'); else localStorage.removeItem('jk_engine');
+        sessionStorage.removeItem('jk_glreload'); window.name = '';
+      } catch (e) { /* tiada storan */ }
+      location.reload();
+    }
     else if (k === 'avoidTolls') {
       store.set('jk_tol', store.get('jk_tol') === '1' ? '0' : '1');
       if (document.body.dataset.mode === 'route' && state.dest) planRoute(state.dest);
@@ -5447,6 +5710,9 @@ else {
     if (!isIdle() || Date.now() - (state.lastRefreshAt || 0) >= 60000) refresh();
   }, 15000);
 }
+try {   // peta vektor gagal tadi → peta lama dimuat semula: beri tahu pemilik
+  if (sessionStorage.getItem('jk_glnote')) { sessionStorage.removeItem('jk_glnote'); setTimeout(() => toast('Peta vektor tidak dapat dimuat. Peta lama digunakan.', true), 3500); }   // selepas toast GPS (toast ialah satu elemen)
+} catch (e) { /* tiada storan */ }
 window.__appStarted = true; // pengesan permulaan di <head> tahu aplikasi berjaya bermula
 </script>
 </body>

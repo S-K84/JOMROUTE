@@ -40,7 +40,9 @@ function buildPage(file) {
   s = s.split('https:\\/\\/unpkg.com/leaflet@1.9.4/dist/').join('/leaflet/')
     .split('https://unpkg.com/leaflet@1.9.4/dist/').join('/leaflet/')
     .split('https:\\/\\/unpkg.com/leaflet-rotate@0.2.8/dist/').join('/rotate/')
-    .split('https://unpkg.com/leaflet-rotate@0.2.8/dist/').join('/rotate/');
+    .split('https://unpkg.com/leaflet-rotate@0.2.8/dist/').join('/rotate/')
+    .split('https:\\/\\/unpkg.com/maplibre-gl@5.24.1/dist/').join('/maplibre/')
+    .split('https://unpkg.com/maplibre-gl@5.24.1/dist/').join('/maplibre/');
   s = s.replace(/ integrity="[^"]*"/g, '');
   const stub = `<script>
 window.__route = ${JSON.stringify(ROUTE)}; window.__reports = []; window.__users = []; window.__calls = [];
@@ -66,7 +68,8 @@ function serve() {
     const u = decodeURIComponent(req.url.split('?')[0]);
     const send = (type, body) => { res.writeHead(200, { 'Content-Type': type }); res.end(body); };
     if (u.startsWith('/page/')) return send('text/html; charset=utf-8', pages[u.slice(6)] || (pages[u.slice(6)] = buildPage(u.slice(6))));
-    const map = [['/leaflet/', 'node_modules/leaflet/dist/'], ['/rotate/', 'node_modules/leaflet-rotate/dist/']];
+    const map = [['/leaflet/', 'node_modules/leaflet/dist/'], ['/rotate/', 'node_modules/leaflet-rotate/dist/'],
+      ['/maplibre/', 'node_modules/maplibre-gl/dist/']];
     for (const [pre, dir] of map) {
       if (u.startsWith(pre)) {
         const f = path.join(ROOT, dir, path.basename(u));
@@ -90,6 +93,15 @@ async function open(file, opts, extra) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => (/^http:\/\/127\.0\.0\.1/.test(r.request().url()) ? r.continue() : r.abort()));
+  // Enjin peta: lalai ujian ialah peta lama (raster). extra.vector = true → peta vektor (MapLibre) dengan gaya palsu.
+  const vector = !!(extra && extra.vector);
+  if (!vector) await page.addInitScript(() => { try { localStorage.setItem('jk_engine', 'raster'); } catch (e) { /* tiada storan */ } });
+  if (vector) {
+    await page.route('https://tiles.openfreemap.org/**', r => (extra.styleFail ? r.abort() : r.fulfill({
+      status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ version: 8, name: 'ujian', sources: {},
+        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4d8' } }] }) })));
+  }
   // Cadangan perjalanan bergantung pada jam (petang hari kerja → kad "Pulang ke rumah?"), jadi dimatikan secara lalai
   // supaya ujian lain tidak bergantung pada masa CI. Ujian cadangan perjalanan menghidupkannya sendiri.
   await page.addInitScript(() => {
