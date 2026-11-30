@@ -189,3 +189,96 @@ test('vektor: penanda peta (kereta) berada DI BAWAH panel & helaian — tidak te
     assert.strictEqual(r.inPanel, true, 'elemen di atas panel: ' + r.tag);
   } finally { await close(); }
 });
+
+test('vektor: kotak hak cipta peta tertutup (ikon ⓘ) selepas dimuat, tidak terbuka penuh menutup butang (rakaman iPhone 30 Nov 2026)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.waitForSelector('.maplibregl-ctrl-attrib.maplibregl-compact', { timeout: 5000 });
+    await wait(page, 500);
+    assert.strictEqual(await page.evaluate(() => document.querySelector('.maplibregl-ctrl-attrib').classList.contains('maplibregl-compact-show')), false);
+  } finally { await close(); }
+});
+
+test('vektor: semasa navigasi ⓘ hak cipta tidak bertindih dengan butang kanan (🔍 cari, kongsi, suara)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      state.manualLoc = false;
+      setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() }); await w(50);
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(400);
+      startNav(); await w(300);
+    });
+    await page.waitForSelector('.maplibregl-ctrl-attrib.maplibregl-compact', { timeout: 5000 });
+    const hits = await page.evaluate(() => {
+      const r = document.querySelector('.maplibregl-ctrl-attrib').getBoundingClientRect();
+      return ['btnAlong', 'btnShareTrip', 'btnSound'].filter(id => {
+        const b = document.getElementById(id), q = b.getBoundingClientRect();
+        if (!q.width || getComputedStyle(b).display === 'none') return false;
+        return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top;
+      });
+    });
+    assert.deepStrictEqual(hits, []);
+  } finally { await close(); }
+});
+
+// ---- Mod malam vektor: warna lapisan gaya digelapkan (bukan penapis CSS pada kanvas, yang menggelapkan garis laluan juga)
+const lum = c => { const m = String(c).match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
+
+test('mod malam vektor: fungsi warna — peta digelapkan, tulisan diterangkan, halo digelapkan, ungkapan & hsl diproses, bukan-warna dibiarkan', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const r = await page.evaluate(() => {
+      const C = window.__glColor, f = x => C.walk(x, p => C.dim(p));
+      return { dimW: C.walk('#ffffff', C.dim), txtK: C.walk('#000000', C.textLight), halo: C.walk('#ffffff', C.halo),
+        hsl: C.walk('hsl(47,26%,88%)', C.dim), expr: f(['interpolate', ['linear'], ['zoom'], 5, '#ffffff', 10, 'rgba(255,255,255,0.5)']),
+        keep: f(['match', ['get', 'class'], 'park', '#ffffff', 'x']), named: C.walk('transparent', C.dim) };
+    });
+    assert.ok(lum(r.dimW) < 0.6 && lum(r.dimW) > 0.3, 'putih → ' + r.dimW);
+    assert.ok(lum(r.txtK) > 0.8, 'tulisan hitam → ' + r.txtK);
+    assert.ok(lum(r.halo) < 0.25, 'halo putih → ' + r.halo);
+    assert.ok(lum(r.hsl) < 0.6, 'hsl → ' + r.hsl);
+    assert.deepStrictEqual(r.expr.slice(0, 4), ['interpolate', ['linear'], ['zoom'], 5]);
+    assert.ok(lum(r.expr[4]) < 0.6 && lum(r.expr[6]) < 0.6 && /0\.5\)$/.test(r.expr[6]), JSON.stringify(r.expr));   // alfa dikekalkan
+    assert.strictEqual(r.keep[1][0], 'get'); assert.strictEqual(r.keep[2], 'park'); assert.strictEqual(r.keep[4], 'x');
+    assert.strictEqual(r.named, 'transparent');
+  } finally { await close(); }
+});
+
+test('mod malam vektor: tiada penapis CSS pada kanvas; warna gaya digelapkan; siang memulihkan warna asal tepat', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const day = await page.evaluate(() => map._ml.getPaintProperty('bg', 'background-color'));
+    await page.evaluate(() => { S.dark = 'always'; applyTheme(); });
+    await page.waitForFunction(() => /rgba/.test(String(map._ml.getPaintProperty('bg', 'background-color'))), null, { timeout: 5000 });
+    const night = await page.evaluate(() => ({ bg: map._ml.getPaintProperty('bg', 'background-color'), line: map._ml.getPaintProperty('u', 'line-color'),
+      filter: getComputedStyle(document.querySelector('.maplibregl-canvas')).filter }));
+    assert.strictEqual(night.filter, 'none');
+    assert.ok(lum(night.bg) < 0.5, `${day} → ${night.bg}`);   // siang #e8e4d8 ≈ 0.89
+    assert.ok(lum(night.line) < lum('rgb(51,102,170)'), night.line);
+    await page.evaluate(() => { S.dark = 'never'; applyTheme(); });
+    await page.waitForFunction(d => map._ml.getPaintProperty('bg', 'background-color') === d, day, { timeout: 5000 });
+  } finally { await close(); }
+});
+
+test('mod malam vektor: tetapan gelap dari awal (sebelum gaya dimuat) dipakai; garis laluan kekal terang (#33ccff)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true, dark: true });
+  try {
+    await ready(page);
+    await page.waitForFunction(() => /rgba/.test(String(map._ml.getPaintProperty('bg', 'background-color'))), null, { timeout: 5000 });
+    await page.evaluate(async () => {
+      state.manualLoc = false;
+      setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() });
+      await new Promise(x => setTimeout(x, 50));
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 });
+      await new Promise(x => setTimeout(x, 600));
+    });
+    const cols = await page.evaluate(() => map._ml.getStyle().layers.filter(l => /^jkl/.test(l.id)).map(l => l.paint['line-color']));
+    assert.ok(cols.length >= 2);
+    assert.ok(cols.includes('#33ccff'), JSON.stringify(cols));
+  } finally { await close(); }
+});
