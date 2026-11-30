@@ -54,3 +54,23 @@ test('klien: hasil carian disusun — sepadan penuh dahulu, tekaan jalan terakhi
   assert.deepStrictEqual(c.f('klinik', res, null), res);     // tiada lokasi → susunan server
   assert.match(src, /rankPlaces\(q, await call\('searchPlaces'/);
 });
+
+test('hasil Google beralamat Plus Code: nama paparan tidak bermula dengan Plus Code (rakaman iPhone 30 Nov 2026: kad tiba "VMQ8+W8")', () => {
+  for (const nama of ['VMQ8+W8, Presint 20', 'VMQ8+W8 Presint 20']) {
+    const calls = { n: 0 }, { ctx } = loadCode(fx([], nama, calls));
+    const r = ctx.searchPlaces('g_A', 'vmq8+w8 presint 20', 3.86, 103.37);
+    assert.strictEqual(calls.n, 1);
+    assert.strictEqual(r[0].title, 'Presint 20', nama);
+    assert.doesNotMatch(r[0].title + ' ' + r[0].sub, /VMQ8\+W8/i, nama);
+  }
+});
+
+test('stripPlus_: buang Plus Code di hadapan sahaja; alamat tanpa tempat selepas kod, atau tanpa kod, dikekalkan', () => {
+  const { ctx } = loadCode({});
+  assert.strictEqual(ctx.stripPlus_('VMQ8+W8'), 'VMQ8+W8');
+  assert.strictEqual(ctx.stripPlus_('VMQ8+W8, Presint 20, Putrajaya'), 'Presint 20, Putrajaya');
+  assert.strictEqual(ctx.stripPlus_('VMQ8+W8 Presint 20'), 'Presint 20');
+  assert.strictEqual(ctx.stripPlus_('Jalan Ampang, Kuala Lumpur'), 'Jalan Ampang, Kuala Lumpur');
+  assert.strictEqual(ctx.stripPlus_('Jalan Ampang, VMQ8+W8'), 'Jalan Ampang, VMQ8+W8');   // hanya di hadapan
+  assert.strictEqual(ctx.stripPlus_(null), '');
+});

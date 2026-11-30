@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.11.30-e';
+const APP_VERSION = '2026.11.30-f';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -883,7 +883,7 @@ function geocodeNear_(query, near) {
   if (near) g.setBounds(near.lat - 0.5, near.lng - 0.5, near.lat + 0.5, near.lng + 0.5);
   const res = g.geocode(query);
   return (res.results || []).slice(0, 5).map(r => {
-    const parts = String(r.formatted_address || '').split(',').map(x => x.trim());
+    const parts = stripPlus_(r.formatted_address).split(',').map(x => x.trim());
     let n = 1;
     while (n < parts.length - 1 && /^\d[\w\-\/]{0,5}$/.test(parts[n - 1])) n++;
     // ROOFTOP / RANGE_INTERPOLATED = tepat di rumah; selain itu Google hanya tahu jalan/kawasan
@@ -900,7 +900,7 @@ function geocode_(userId, query) {
   rateLimitAll_([['geocode', userId], ['G_maps']]);
   const res = Maps.newGeocoder().setRegion(CONFIG.REGION).setLanguage('ms').geocode(query);
   return (res.results || []).slice(0, 5).map(g => ({
-    name: g.formatted_address,
+    name: stripPlus_(g.formatted_address),
     lat: g.geometry.location.lat,
     lng: g.geometry.location.lng
   }));
@@ -1062,6 +1062,11 @@ function whereAmI(token, lat, lng) {
   return { road: '' };
 }
 const PLUS_CODE_ = /^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,3}\b/i;
+/** Buang Plus Code Google di hadapan alamat ("VMQ8+W8, Presint 20…" → "Presint 20…"); jika tiada apa-apa selepasnya, kekalkan. */
+function stripPlus_(addr) {
+  const a = String(addr == null ? '' : addr).trim(), rest = a.replace(/^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,3}[\s,]*/i, '');
+  return rest && rest !== a ? rest : a;
+}
 
 // ---------------------------------------------------------------- Data pengguna (disegerak ke server)
 // iPhone membuang storan pelayar dalam iframe Apps Script, jadi nama, tetapan, Rumah/Kerja & kegemaran
