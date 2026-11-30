@@ -96,13 +96,14 @@ async function open(file, opts, extra) {
   // Enjin peta: lalai ujian ialah peta lama (raster). extra.vector = true → peta vektor (MapLibre) dengan gaya palsu.
   const vector = !!(extra && extra.vector);
   if (!vector) await page.addInitScript(() => { try { localStorage.setItem('jk_engine', 'raster'); } catch (e) { /* tiada storan */ } });
+  if (extra && extra.dark) await page.addInitScript(() => { try { localStorage.setItem('jk_settings', JSON.stringify({ tripSuggest: false, dark: 'always' })); } catch (e) { /* tiada storan */ } });
   if (vector) {
     await page.route('https://tiles.openfreemap.org/**', r => (extra.styleFail ? r.abort() : r.fulfill({
       status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
       body: JSON.stringify({ version: 8, name: 'ujian',
         sources: { u: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '© Ujian OpenFreeMap' } },   // kawalan hak cipta hanya wujud bila ada sumber beratribusi
         layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4d8' } },
-          { id: 'u', type: 'line', source: 'u' }] }) })));
+          { id: 'u', type: 'line', source: 'u', paint: { 'line-color': '#3366aa' } }] }) })));
   }
   // Cadangan perjalanan bergantung pada jam (petang hari kerja → kad "Pulang ke rumah?"), jadi dimatikan secara lalai
   // supaya ujian lain tidak bergantung pada masa CI. Ujian cadangan perjalanan menghidupkannya sendiri.

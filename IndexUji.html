@@ -125,7 +125,6 @@
     /* Peta malam: DIMALAPKAN, bukan diterbalikkan. invert() menjadikan jalan putih hitam di atas latar yang juga gelap —
        pemilik hanya nampak tulisan pada waktu malam. Malap: jalan kekal lebih cerah daripada latar, warna lebuh raya kekal. */
     body.dark-map .leaflet-tile-pane { filter:brightness(.48) contrast(1.5) saturate(.7); }
-    body.dark-map .maplibregl-canvas { filter:brightness(.48) contrast(1.5) saturate(.7); }
     body.dark-map #map { background:#1c2028; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     html,body { margin:0; height:100%; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -917,6 +916,47 @@
     var s = 256 * Math.pow(2, z), n = Math.PI - 2 * Math.PI * p.y / s;
     return { lat: 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lng: p.x / s * 360 - 180 };
   }
+  // ---- Mod malam: warna lapisan gaya digelapkan (peta: kecerahan .48 / kontras 1.5 / ketepuan .7 seperti peta lama; tulisan diterangkan,
+  // halo digelapkan). Garis laluan (id jkl*) tidak disentuh, jadi kekal terang. Warna dalam ungkapan gaya diproses secara rekursif.
+  function cl(x) { return Math.max(0, Math.min(255, Math.round(x))); }
+  function out(c, a) { return 'rgba(' + c.map(function (x) { return cl(x * 255); }).join(',') + ',' + a + ')'; }
+  function parseColor(s) {
+    var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s), v, r;
+    if (m) {
+      var h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+      return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+    }
+    m = /^rgba?\(([^)]+)\)$/i.exec(s);
+    if (m) {
+      v = m[1].split(',');
+      r = { r: parseFloat(v[0]), g: parseFloat(v[1]), b: parseFloat(v[2]), a: v.length > 3 ? parseFloat(v[3]) : 1 };
+      return isNaN(r.r + r.g + r.b + r.a) ? null : r;
+    }
+    m = /^hsla?\(([^)]+)\)$/i.exec(s);
+    if (m) {
+      v = m[1].split(',');
+      var hh = parseFloat(v[0]), sa = parseFloat(v[1]) / 100, li = parseFloat(v[2]) / 100, a = v.length > 3 ? parseFloat(v[3]) : 1;
+      if (isNaN(hh + sa + li + a)) return null;
+      var c = (1 - Math.abs(2 * li - 1)) * sa, x = c * (1 - Math.abs((hh / 60) % 2 - 1)), k = li - c / 2, q = Math.floor(((hh % 360) + 360) % 360 / 60);
+      var t = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][q];
+      return { r: (t[0] + k) * 255, g: (t[1] + k) * 255, b: (t[2] + k) * 255, a: a };
+    }
+    return null;
+  }
+  function dim(p) {
+    var c = [p.r, p.g, p.b].map(function (x) { return Math.max(0, Math.min(1, (x / 255 * 0.48 - 0.5) * 1.5 + 0.5)); });
+    var g = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    return out(c.map(function (x) { return g + (x - g) * 0.7; }), p.a);
+  }
+  function textLight(p) { return out([p.r, p.g, p.b].map(function (x) { return 0.45 + 0.5 * (1 - x / 255); }), p.a); }
+  function halo(p) { return out([p.r, p.g, p.b].map(function (x) { return 0.05 + 0.15 * x / 255; }), p.a); }
+  function walk(v, f) {
+    if (typeof v === 'string') { var p = parseColor(v); return p ? f(p) : v; }
+    return Array.isArray(v) ? v.map(function (x) { return walk(x, f); }) : v;
+  }
+  window.__glColor = { walk: walk, dim: dim, textLight: textLight, halo: halo };
+  window.__glDark = function (on) { window.__glWantDark = !!on; if (window.__glMap) window.__glMap.setDark(on); };
+
   function Ev() { this._h = {}; }
   Ev.prototype.on = function (t, f) { (this._h[t] = this._h[t] || []).push(f); return this; };
   Ev.prototype.fire = function (t, e) { (this._h[t] || []).slice().forEach(function (f) { f(e || {}); }); return this; };
@@ -936,6 +976,7 @@
     ml.on('idle', tidy);
     this.attributionControl = { setPosition: function () {} };
     this._styled = false; this._q = []; this._lines = []; this._popup = null;
+    window.__glMap = this;
     ml.on('style.load', function () { self._styled = true; self._q.splice(0).forEach(function (f) { f(); }); });
     ml.on('load', function () { window.__glReady = true; });
     ml.on('error', function () { if (!self._styled) fail(); });
@@ -944,6 +985,7 @@
     var lost;
     ml.getCanvas().addEventListener('webglcontextlost', function () { lost = setTimeout(fail, 3000); });
     ml.getCanvas().addEventListener('webglcontextrestored', function () { clearTimeout(lost); });
+    if (window.__glWantDark) this.setDark(true);
     ml.on('click', function (e) {   // garis laluan boleh ditekan (toleransi 8 px)
       var ids = self._lines.filter(function (l) { return l._click; }).map(function (l) { return l._id; })
         .filter(function (i) { return ml.getLayer(i); });
@@ -959,6 +1001,22 @@
   M.on = function (t, f) {
     if (t === 'popupopen' || t === 'popupclose') return Ev.prototype.on.call(this, t, f);
     this._ml.on(t, t === 'click' ? function (e) { f({ latlng: { lat: e.lngLat.lat, lng: e.lngLat.lng }, originalEvent: e.originalEvent }); } : f);
+    return this;
+  };
+  M.setDark = function (on) {
+    var ml = this._ml, orig = this._orig = this._orig || {};
+    this._run(function () {
+      ml.getStyle().layers.forEach(function (l) {
+        if (/^jkl/.test(l.id)) return;
+        Object.keys(l.paint || {}).forEach(function (k) {
+          if (!/-color$/.test(k)) return;
+          var key = l.id + '|' + k;
+          if (!(key in orig)) orig[key] = l.paint[k];
+          var f = k === 'text-color' ? textLight : /halo-color$/.test(k) ? halo : dim;
+          try { ml.setPaintProperty(l.id, k, on ? walk(orig[key], f) : orig[key]); } catch (e) { /* nilai tidak sah: biarkan */ }
+        });
+      });
+    });
     return this;
   };
   M.getContainer = function () { return this._ml.getContainer(); };
@@ -2899,7 +2957,9 @@ function applyTheme() {
   const m = S.dark, night = (() => { const h = new Date().getHours(); return h >= 19 || h < 7; })();
   const theme = m === 'always' ? 'dark' : m === 'never' ? 'light' : m === 'night' ? (night ? 'dark' : 'light') : null;
   if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
-  document.body.classList.toggle('dark-map', m === 'always' || (m === 'night' && night));
+  const dk = m === 'always' || (m === 'night' && night);
+  document.body.classList.toggle('dark-map', dk);
+  if (window.__glDark) window.__glDark(dk);
   clearTimeout(themeTimer); themeTimer = setTimeout(applyTheme, 300000); // semak semula setiap 5 minit (malam/siang)
 }
 function renderSpeedSign() {
