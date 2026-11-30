@@ -54,6 +54,9 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"
     onerror="this.onerror=null; this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
+    integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="anonymous"
+    onerror="this.onerror=null; this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <script>
@@ -77,9 +80,20 @@
       __cdnTag('https:\/\/cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js', __SRI_R);
     }
   </script>
+  <!-- Peta vektor (MapLibre GL 5.24.1, dipin + SRI). Hanya dimuat bila enjin vektor dikehendaki. Jika gagal dimuat atau
+       tiada WebGL2, peta gambar (Leaflet di atas) digunakan secara automatik. Pilihan disimpan dalam jk_engine. -->
+  <script>
+    window.__WANT_GL = true;
+    try { if (localStorage.getItem('jk_engine') === 'raster') window.__WANT_GL = false; } catch (e) {}
+    window.__SRI_M = 'sha256-qcniqjbU1bY7Ex8nwScvGiiIPu7MDt3R4Nv65AM7x8k=';
+    if (window.__WANT_GL) __cdnTag('https:\/\/unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js', __SRI_M);
+  </script>
+  <script>
+    if (window.__WANT_GL && !window.maplibregl) __cdnTag('https:\/\/cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js', __SRI_M);
+  </script>
   <script>
     // Buang pembantu document.write selepas digunakan (pertahanan berlapis)
-    try { delete window.__cdnTag; delete window.__SRI_L; delete window.__SRI_R; } catch (e) {}
+    try { delete window.__cdnTag; delete window.__SRI_L; delete window.__SRI_R; delete window.__SRI_M; } catch (e) {}
   </script>
   <style>
     /* ---------- Token warna (cerah / gelap) ---------- */

@@ -1,0 +1,158 @@
+// Ujian peta vektor (MapLibre + OpenFreeMap) — hanya IndexUji.html (saluran uji). App biasa kekal peta lama.
+// Gaya peta dipalsukan dalam harness (tiada rangkaian luar). Chromium tanpa kepala ada WebGL2 (SwiftShader).
+const test = require('node:test');
+const assert = require('node:assert');
+const { open } = require('./harness');
+
+const ready = page => page.waitForFunction(() => window.__glReady === true, null, { timeout: 15000 });
+const wait = (page, ms) => page.waitForTimeout(ms);
+
+test('peta lama (raster) kekal lalai dalam ujian lain: tiada MapLibre', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    assert.strictEqual(await page.evaluate(() => !!window.__GL), false);
+    assert.ok(await page.$('.leaflet-tile-pane'));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('Index.html (app biasa) tidak menggunakan peta vektor walaupun diminta', async () => {
+  const { page, close } = await open('Index.html', null, { vector: true });
+  try {
+    assert.strictEqual(await page.evaluate(() => !!window.__GL), false);
+    assert.strictEqual(await page.evaluate(() => typeof window.maplibregl), 'undefined');
+    assert.ok(await page.$('.leaflet-tile-pane'));
+  } finally { await close(); }
+});
+
+test('IndexUji.html: peta vektor bermula, kanvas WebGL dilukis, tiada ralat', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    assert.strictEqual(await page.evaluate(() => window.__GL), true);
+    assert.ok(await page.$('#map .maplibregl-canvas'));
+    assert.strictEqual(await page.$('.leaflet-tile-pane'), null);
+    assert.strictEqual(await page.evaluate(() => !!document.getElementById('fatal')), false);
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('vektor: setView / getZoom ikut skala Leaflet (zum Leaflet = zum MapLibre + 1)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const r = await page.evaluate(() => {
+      map.setView([3.2, 101.7], 16, { animate: false });
+      return { z: map.getZoom(), mlz: map._ml.getZoom(), c: map._ml.getCenter().toArray() };
+    });
+    assert.strictEqual(r.z, 16);
+    assert.ok(Math.abs(r.mlz - 15) < 1e-6, 'zum MapLibre ' + r.mlz);
+    assert.ok(Math.abs(r.c[0] - 101.7) < 1e-6 && Math.abs(r.c[1] - 3.2) < 1e-6);
+  } finally { await close(); }
+});
+
+test('vektor: project/unproject berbalik, dan tiada anjakan semasa putaran (followMe bergantung padanya)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const r = await page.evaluate(() => {
+      const ll = { lat: 3.1234, lng: 101.5678 }, p = map.project(ll, 17), back = map.unproject(p, 17);
+      const q = p.add([10, -20]);
+      return { dl: Math.abs(back.lat - ll.lat) + Math.abs(back.lng - ll.lng), dx: q.x - p.x, dy: q.y - p.y,
+        s: map.getSize() };
+    });
+    assert.ok(r.dl < 1e-9, 'beza ' + r.dl);
+    assert.strictEqual(r.dx, 10); assert.strictEqual(r.dy, -20);
+    assert.ok(r.s.x > 100 && r.s.y > 100);
+  } finally { await close(); }
+});
+
+test('vektor: konvensyen putaran sama dengan Leaflet (getBearing = 360 - bearing MapLibre) dan acara rotate dihantar', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const r = await page.evaluate(async () => {
+      let rot = 0; map.on('rotate', () => rot++);
+      map.setBearing(90);
+      await new Promise(x => setTimeout(x, 50));
+      return { b: map.getBearing(), ml: ((map._ml.getBearing() % 360) + 360) % 360, rot };
+    });
+    assert.ok(Math.abs(r.b - 90) < 1e-6, 'getBearing ' + r.b);
+    assert.ok(Math.abs(r.ml - 270) < 1e-6, 'bearing MapLibre ' + r.ml);
+    assert.ok(r.rot > 0, 'acara rotate tidak dihantar');
+  } finally { await close(); }
+});
+
+test('vektor: penanda laporan dilukis sebagai DOM, tekan membuka popup (state.popupOpen) dan ditutup semula', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(() => { __reports.push({ id: 'r1', type: 'POLIS', lat: 3.139, lng: 101.6869, up: 1, down: 0, by: 'x' }); });
+    await page.evaluate(() => refresh());
+    await page.waitForSelector('.rep-pin', { timeout: 5000 });
+    await page.click('.rep-pin');
+    await page.waitForSelector('.maplibregl-popup', { timeout: 3000 });
+    assert.strictEqual(await page.evaluate(() => state.popupOpen), true);
+    await page.evaluate(() => map.closePopup());
+    await wait(page, 100);
+    assert.strictEqual(await page.$('.maplibregl-popup'), null);
+    assert.strictEqual(await page.evaluate(() => state.popupOpen), false);
+  } finally { await close(); }
+});
+
+test('vektor: laluan dilukis sebagai lapisan garis dan peta dipadankan ke laluan (fitBounds)', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(async () => {
+      state.manualLoc = false;
+      setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() });
+      await new Promise(x => setTimeout(x, 50));
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 });
+      await new Promise(x => setTimeout(x, 600));
+    });
+    const r = await page.evaluate(() => ({
+      layers: map._ml.getStyle().layers.filter(l => l.type === 'line').length,
+      c: map._ml.getCenter().lat, z: map.getZoom() }));
+    assert.ok(r.layers >= 2, 'lapisan garis (sarung + garis): ' + r.layers);
+    assert.ok(r.c > 3.11 && r.c < 3.19, 'pusat peta ' + r.c);   // laluan 3.1 → 3.2, panel di bawah
+    assert.ok(r.z < 16, 'zum ' + r.z);
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('vektor: navigasi memandu 10 saat — kereta ikut, peta berputar ikut arah, tiada ralat', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      state.manualLoc = false;
+      setMe({ lat: 3.1, lng: 101.7, heading: 90, speed: 0, t: Date.now() }); await w(50);
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(400);
+      startNav(); await w(100);
+      let t = Date.now();
+      for (let i = 0; i < 10; i++) {
+        t += 1000;
+        setMe({ lat: state.me.lat + 0.0003, lng: 101.7, heading: 90, speed: 60, t, acc: 5 });
+        await w(30);
+      }
+      await w(1200);
+    });
+    const r = await page.evaluate(() => ({ b: map.getBearing(), c: map._ml.getCenter(), me: meMarker.getLatLng(),
+      el: !!document.querySelector('.me-arrow') }));
+    assert.ok(Math.abs(r.b - 270) < 2, 'putaran peta ' + r.b);    // arah 90° (timur) di atas → bearing Leaflet 270
+    assert.ok(r.el, 'anak panah kereta tiada');
+    assert.ok(Math.abs(r.c.lng - r.me.lng) < 0.01 && Math.abs(r.c.lat - r.me.lat) < 0.01, 'peta tidak mengikut kereta');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('vektor gagal dimuat (gaya tidak sampai): beralih ke peta lama, ingat pilihan, dan beri tahu', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true, styleFail: true });
+  try {
+    await page.waitForFunction(() => window.__appStarted === true && !window.__GL && !!document.querySelector('.leaflet-tile-pane'),
+      null, { timeout: 20000, polling: 200 });
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem('jk_engine')), 'raster');
+  } finally { await close(); }
+});
