@@ -81,10 +81,13 @@
     }
   </script>
   <!-- Peta vektor (MapLibre GL 5.24.1, dipin + SRI). Hanya dimuat bila enjin vektor dikehendaki. Jika gagal dimuat atau
-       tiada WebGL2, peta gambar (Leaflet di atas) digunakan secara automatik. Pilihan disimpan dalam jk_engine. -->
+       tiada WebGL2, peta gambar (Leaflet di atas) digunakan secara automatik. Pilihan pengguna: jk_engine; kegagalan automatik: jk_glfail (24 jam). -->
   <script>
     window.__WANT_GL = true;
-    try { if (localStorage.getItem('jk_engine') === 'raster') window.__WANT_GL = false; } catch (e) {}
+    try {
+      if (localStorage.getItem('jk_engine') === 'raster') window.__WANT_GL = false;   // pilihan pengguna: kekal
+      if (Date.now() - (Number(localStorage.getItem('jk_glfail')) || 0) < 864e5) window.__WANT_GL = false;   // kegagalan automatik: 24 jam sahaja
+    } catch (e) {}
     window.__SRI_M = 'sha256-qcniqjbU1bY7Ex8nwScvGiiIPu7MDt3R4Nv65AM7x8k=';
     if (window.__WANT_GL) __cdnTag('https:\/\/unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js', __SRI_M);
   </script>
@@ -887,7 +890,7 @@
 <script>
 // Peta vektor (MapLibre GL + OpenFreeMap), fasa 1 (saluran uji sahaja). Lapisan keserasian kecil: hanya bahagian API Leaflet yang
 // digunakan app, supaya kod penanda/garis/popup tidak berubah. Zum Leaflet = zum MapLibre + 1; putaran: Leaflet = 360 - MapLibre.
-// Jika MapLibre / WebGL2 tiada, atau gaya peta gagal dimuat → peta lama (Leaflet) digunakan (jk_engine = raster).
+// Jika MapLibre / WebGL2 tiada, atau gaya peta gagal dimuat → peta lama (Leaflet) digunakan (jk_glfail, 24 jam).
 (function () {
   var ML = window.maplibregl, ok = !!(window.__WANT_GL && ML);
   try { ok = ok && !!document.createElement('canvas').getContext('webgl2'); } catch (e) { ok = false; }
@@ -897,7 +900,7 @@
   function fail() {
     if (window.__glFailed) return;
     window.__glFailed = true;
-    try { localStorage.setItem('jk_engine', 'raster'); } catch (e) { /* tiada storan */ }
+    try { localStorage.setItem('jk_glfail', String(Date.now())); } catch (e) { /* tiada storan */ }
     var done = window.name.indexOf(FLAG) >= 0;
     try { done = done || !!sessionStorage.getItem(FLAG); sessionStorage.setItem(FLAG, '1'); sessionStorage.setItem('jk_glnote', '1'); } catch (e) { /* tiada storan */ }
     window.name += FLAG;
@@ -1648,7 +1651,7 @@ const EN = {
   'Paparan dan suara menggunakan bahasa yang sama.': 'Screens and voice use the same language.',
   'Halang skrin kunci semasa navigasi': 'Keep screen on during navigation', 'Mod gelap': 'Dark mode', 'Ikut telefon': 'Follow phone',
   'Malam sahaja (7 mlm – 7 pg)': 'Night only (7 pm – 7 am)', 'Sentiasa': 'Always', 'Tidak pernah': 'Never',
-  'Peta vektor (uji)': 'Vector map (test)', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
+  'Peta vektor': 'Vector map', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
   'Peta vektor tidak dapat dimuat. Peta lama digunakan.': 'The vector map could not load. Using the old map.',
   'Kekalkan utara di atas': 'Keep north up', 'Zum automatik': 'Auto zoom', 'Zum keluar bila laju, zum masuk dekat simpang':
     'Zoom out when fast, zoom in near junctions', 'Ikon kenderaan': 'Vehicle icon', 'Anak panah': 'Arrow', 'Kereta': 'Car',
@@ -2693,7 +2696,7 @@ const PAGES = {
     list([choiceRow('dark', 'Mod gelap'),
       canRotate ? sRow({ toggle: 'northUp', label: 'Kekalkan utara di atas' }) : '',
       sRow({ toggle: 'autoZoom', label: 'Zum automatik', sub: 'Zum keluar bila laju, zum masuk dekat simpang' }),
-      window.__WANT_GL !== undefined ? sRow({ toggle: 'vecMap', label: 'Peta vektor (uji)', sub: 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.' }) : '',
+      window.__WANT_GL !== undefined ? sRow({ toggle: 'vecMap', label: 'Peta vektor', sub: 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.' }) : '',
       choiceRow('carIcon', 'Ikon kenderaan')]) +
     sec('Maklumat & lapisan peta') +
     list([sRow({ go: 'repTypes', label: 'Laporan', value: S.repTypes.length + ' / ' + Object.keys(TYPES).length }),
@@ -3012,6 +3015,7 @@ function onSettingsClick(e) {
     else if (k === 'vecMap') {   // tukar enjin peta, kemudian muat semula
       try {
         if (window.__GL) localStorage.setItem('jk_engine', 'raster'); else localStorage.removeItem('jk_engine');
+        localStorage.removeItem('jk_glfail');
         sessionStorage.removeItem('jk_glreload'); window.name = '';
       } catch (e) { /* tiada storan */ }
       location.reload();

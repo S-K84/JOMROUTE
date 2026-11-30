@@ -16,12 +16,14 @@ test('peta lama (raster) kekal lalai dalam ujian lain: tiada MapLibre', async ()
   } finally { await close(); }
 });
 
-test('Index.html (app biasa) tidak menggunakan peta vektor walaupun diminta', async () => {
-  const { page, close } = await open('Index.html', null, { vector: true });
+test('Index.html (app biasa): peta vektor ialah lalai (pemilik pilih B, 30 Nov 2026), kanvas dilukis, tiada ralat', async () => {
+  const { page, errors, close } = await open('Index.html', null, { vector: true });
   try {
-    assert.strictEqual(await page.evaluate(() => !!window.__GL), false);
-    assert.strictEqual(await page.evaluate(() => typeof window.maplibregl), 'undefined');
-    assert.ok(await page.$('.leaflet-tile-pane'));
+    await ready(page);
+    assert.strictEqual(await page.evaluate(() => window.__GL), true);
+    assert.ok(await page.$('#map .maplibregl-canvas'));
+    assert.strictEqual(await page.$('.leaflet-tile-pane'), null);
+    assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
 
@@ -153,7 +155,9 @@ test('vektor gagal dimuat (gaya tidak sampai): beralih ke peta lama, ingat pilih
   try {
     await page.waitForFunction(() => window.__appStarted === true && !window.__GL && !!document.querySelector('.leaflet-tile-pane'),
       null, { timeout: 20000, polling: 200 });
-    assert.strictEqual(await page.evaluate(() => localStorage.getItem('jk_engine')), 'raster');
+    const st = await page.evaluate(() => ({ eng: localStorage.getItem('jk_engine'), fail: Number(localStorage.getItem('jk_glfail')) }));
+    assert.notStrictEqual(st.eng, 'raster', 'kegagalan automatik tidak boleh menyimpan pilihan kekal');
+    assert.ok(Date.now() - st.fail < 60000, 'masa kegagalan dicatat: ' + st.fail);
     await page.waitForFunction(() => /Peta vektor tidak dapat dimuat|vector map could not load/.test(document.getElementById('toast').textContent),
       null, { timeout: 10000 });
   } finally { await close(); }
@@ -297,5 +301,35 @@ test('mod malam vektor: tetapan gelap dari awal (sebelum gaya dimuat) dipakai; g
     const cols = await page.evaluate(() => map._ml.getStyle().layers.filter(l => /^jkl/.test(l.id)).map(l => l.paint['line-color']));
     assert.ok(cols.length >= 2);
     assert.ok(cols.includes('#33ccff'), JSON.stringify(cols));
+  } finally { await close(); }
+});
+
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: kegagalan vektor diingat 24 jam sahaja — 1 jam lalu = peta lama, 25 jam lalu = vektor semula`, async () => {
+  for (const [jam, vektor] of [[1, false], [25, true]]) {
+    const { page, close } = await open(file, null, { vector: true });
+    try {
+      await ready(page);
+      await page.evaluate(h => { localStorage.setItem('jk_glfail', String(Date.now() - h * 3600e3)); sessionStorage.clear(); window.name = ''; }, jam);
+      await page.reload();
+      await page.waitForFunction(() => window.__appStarted === true, null, { timeout: 15000 });
+      assert.strictEqual(await page.evaluate(() => !!window.__GL), vektor, `gagal ${jam} jam lalu`);
+    } finally { await close(); }
+  }
+});
+
+test('Tetapan: menghidupkan semula "Peta vektor" membersihkan kegagalan lama dan memuat vektor', async () => {
+  const { page, close } = await open('Index.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(() => { localStorage.setItem('jk_engine', 'raster'); localStorage.setItem('jk_glfail', String(Date.now())); });
+    await page.reload();
+    await page.waitForFunction(() => window.__appStarted === true, null, { timeout: 15000 });
+    assert.strictEqual(await page.evaluate(() => !!window.__GL), false);
+    await page.evaluate(() => openSet('mapd'));
+    await page.waitForSelector('[data-toggle="vecMap"]', { timeout: 3000 });
+    await Promise.all([page.waitForNavigation(), page.click('[data-toggle="vecMap"]')]);
+    await ready(page);
+    assert.strictEqual(await page.evaluate(() => window.__GL), true);
+    assert.strictEqual(await page.evaluate(() => [localStorage.getItem('jk_engine'), localStorage.getItem('jk_glfail')].join('|')), '|');
   } finally { await close(); }
 });
