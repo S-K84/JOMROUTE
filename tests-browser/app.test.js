@@ -1437,9 +1437,9 @@ for (const file of FILES) test(`${file}: kad tiba dalam English memaparkan perin
   } finally { await close(); }
 });
 
-// ---- Peta ikut kereta: selepas pengguna seret peta, butang "Pusatkan" muncul dan peta kembali ikut dalam 5 saat (saluran uji)
-test('IndexUji.html: seret peta semasa navigasi → butang Pusatkan muncul; tekan = peta ikut semula; tanpa navigasi tiada butang', async () => {
-  const { page, errors, close } = await open('IndexUji.html');
+// ---- Peta ikut kereta: selepas pengguna seret peta, butang "Pusatkan" muncul dan peta kembali ikut dalam 5 saat (kedua-dua fail)
+for (const file of FILES) test(`${file}: seret peta semasa navigasi → butang Pusatkan muncul; tekan = peta ikut semula; tanpa navigasi tiada butang`, async () => {
+  const { page, errors, close } = await open(file);
   try {
     const noNav = await page.evaluate(() => { map.fire('dragstart'); return document.getElementById('recenterPill').classList.contains('on'); });
     assert.strictEqual(noNav, false, 'butang tidak patut muncul tanpa navigasi');
@@ -1456,8 +1456,8 @@ test('IndexUji.html: seret peta semasa navigasi → butang Pusatkan muncul; teka
   } finally { await close(); }
 });
 
-test('IndexUji.html: peta kembali ikut kereta sendiri dalam 5 saat selepas diseret (dahulu 8 saat)', async () => {
-  const { page, close } = await open('IndexUji.html');
+for (const file of FILES) test(`${file}: peta kembali ikut kereta sendiri dalam 5 saat selepas diseret (dahulu 8 saat)`, async () => {
+  const { page, close } = await open(file);
   try {
     await startNav(page);
     await page.evaluate(() => map.fire('dragstart'));
@@ -1467,8 +1467,8 @@ test('IndexUji.html: peta kembali ikut kereta sendiri dalam 5 saat selepas diser
   } finally { await close(); }
 });
 
-test('IndexUji.html: butang Pusatkan diterjemah dalam English', async () => {
-  const { page, close } = await open('IndexUji.html');
+for (const file of FILES) test(`${file}: butang Pusatkan diterjemah dalam English`, async () => {
+  const { page, close } = await open(file);
   try {
     await page.evaluate(() => setVoiceLang('en'));
     await wait(page, 200);
