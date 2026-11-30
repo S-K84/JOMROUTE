@@ -227,24 +227,38 @@ test('vektor: semasa navigasi ⓘ hak cipta tidak bertindih dengan butang kanan 
 // ---- Mod malam vektor: warna lapisan gaya digelapkan (bukan penapis CSS pada kanvas, yang menggelapkan garis laluan juga)
 const lum = c => { const m = String(c).match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
 
-test('mod malam vektor: fungsi warna — peta digelapkan, tulisan diterangkan, halo digelapkan, ungkapan & hsl diproses, bukan-warna dibiarkan', async () => {
+test('mod malam vektor: fungsi warna — tanah gelap, JALAN LEBIH CERAH daripada tanah, tulisan diterangkan, halo digelapkan, ungkapan & hsl diproses, bukan-warna dibiarkan', async () => {
   const { page, close } = await open('IndexUji.html', null, { vector: true });
   try {
     await ready(page);
     const r = await page.evaluate(() => {
-      const C = window.__glColor, f = x => C.walk(x, p => C.dim(p));
-      return { dimW: C.walk('#ffffff', C.dim), txtK: C.walk('#000000', C.textLight), halo: C.walk('#ffffff', C.halo),
-        hsl: C.walk('hsl(47,26%,88%)', C.dim), expr: f(['interpolate', ['linear'], ['zoom'], 5, '#ffffff', 10, 'rgba(255,255,255,0.5)']),
-        keep: f(['match', ['get', 'class'], 'park', '#ffffff', 'x']), named: C.walk('transparent', C.dim) };
+      const C = window.__glColor, f = x => C.walk(x, p => C.fill(p));
+      return { land: C.walk('rgb(242,239,233)', C.fill), roadW: C.walk('#ffffff', C.line), roadO: C.walk('rgb(253,207,142)', C.line),
+        park: C.walk('rgb(205,232,196)', C.fill), water: C.walk('rgb(160,200,240)', C.fill), bld: C.walk('rgb(217,208,201)', C.fill),
+        txtK: C.walk('#000000', C.textLight), halo: C.walk('#ffffff', C.halo),
+        hsl: C.walk('hsl(47,26%,88%)', C.fill), expr: f(['interpolate', ['linear'], ['zoom'], 5, '#ffffff', 10, 'rgba(255,255,255,0.5)']),
+        keep: f(['match', ['get', 'class'], 'park', '#ffffff', 'x']), named: C.walk('transparent', C.fill) };
     });
-    assert.ok(lum(r.dimW) < 0.6 && lum(r.dimW) > 0.3, 'putih → ' + r.dimW);
+    assert.ok(lum(r.land) < 0.3, 'tanah → ' + r.land);
+    assert.ok(lum(r.roadW) - lum(r.land) > 0.25, `jalan putih ${r.roadW} vs tanah ${r.land}`);   // dahulu hanya +0.045
+    assert.ok(lum(r.roadO) - lum(r.land) > 0.2, `jalan oren ${r.roadO} vs tanah ${r.land}`);       // dahulu -0.077 (lebih gelap daripada tanah)
+    ['park', 'water', 'bld'].forEach(k => assert.ok(lum(r[k]) < 0.3, k + ' → ' + r[k]));
     assert.ok(lum(r.txtK) > 0.8, 'tulisan hitam → ' + r.txtK);
     assert.ok(lum(r.halo) < 0.25, 'halo putih → ' + r.halo);
-    assert.ok(lum(r.hsl) < 0.6, 'hsl → ' + r.hsl);
+    assert.ok(lum(r.hsl) < 0.3, 'hsl → ' + r.hsl);
     assert.deepStrictEqual(r.expr.slice(0, 4), ['interpolate', ['linear'], ['zoom'], 5]);
-    assert.ok(lum(r.expr[4]) < 0.6 && lum(r.expr[6]) < 0.6 && /0\.5\)$/.test(r.expr[6]), JSON.stringify(r.expr));   // alfa dikekalkan
+    assert.ok(lum(r.expr[4]) < 0.3 && lum(r.expr[6]) < 0.3 && /0\.5\)$/.test(r.expr[6]), JSON.stringify(r.expr));   // alfa dikekalkan
     assert.strictEqual(r.keep[1][0], 'get'); assert.strictEqual(r.keep[2], 'park'); assert.strictEqual(r.keep[4], 'x');
     assert.strictEqual(r.named, 'transparent');
+  } finally { await close(); }
+});
+
+test('mod malam vektor: kotak hak cipta ⓘ dimalapkan (bukan bulatan putih terang di atas peta gelap)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true, dark: true });
+  try {
+    await ready(page);
+    await page.waitForSelector('.maplibregl-ctrl-attrib', { timeout: 5000 });
+    assert.notStrictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.maplibregl-ctrl-attrib')).filter), 'none');
   } finally { await close(); }
 });
 
@@ -258,7 +272,7 @@ test('mod malam vektor: tiada penapis CSS pada kanvas; warna gaya digelapkan; si
     const night = await page.evaluate(() => ({ bg: map._ml.getPaintProperty('bg', 'background-color'), line: map._ml.getPaintProperty('u', 'line-color'),
       filter: getComputedStyle(document.querySelector('.maplibregl-canvas')).filter }));
     assert.strictEqual(night.filter, 'none');
-    assert.ok(lum(night.bg) < 0.5, `${day} → ${night.bg}`);   // siang #e8e4d8 ≈ 0.89
+    assert.ok(lum(night.bg) < 0.3, `${day} → ${night.bg}`);   // siang #e8e4d8 ≈ 0.89
     assert.ok(lum(night.line) < lum('rgb(51,102,170)'), night.line);
     await page.evaluate(() => { S.dark = 'never'; applyTheme(); });
     await page.waitForFunction(d => map._ml.getPaintProperty('bg', 'background-color') === d, day, { timeout: 5000 });
