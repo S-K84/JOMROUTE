@@ -99,8 +99,10 @@ async function open(file, opts, extra) {
   if (vector) {
     await page.route('https://tiles.openfreemap.org/**', r => (extra.styleFail ? r.abort() : r.fulfill({
       status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ version: 8, name: 'ujian', sources: {},
-        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4d8' } }] }) })));
+      body: JSON.stringify({ version: 8, name: 'ujian',
+        sources: { u: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '© Ujian OpenFreeMap' } },   // kawalan hak cipta hanya wujud bila ada sumber beratribusi
+        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4d8' } },
+          { id: 'u', type: 'line', source: 'u' }] }) })));
   }
   // Cadangan perjalanan bergantung pada jam (petang hari kerja → kad "Pulang ke rumah?"), jadi dimatikan secara lalai
   // supaya ujian lain tidak bergantung pada masa CI. Ujian cadangan perjalanan menghidupkannya sendiri.

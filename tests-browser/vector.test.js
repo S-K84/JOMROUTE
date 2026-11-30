@@ -189,3 +189,37 @@ test('vektor: penanda peta (kereta) berada DI BAWAH panel & helaian — tidak te
     assert.strictEqual(r.inPanel, true, 'elemen di atas panel: ' + r.tag);
   } finally { await close(); }
 });
+
+test('vektor: kotak hak cipta peta tertutup (ikon ⓘ) selepas dimuat, tidak terbuka penuh menutup butang (rakaman iPhone 30 Nov 2026)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.waitForSelector('.maplibregl-ctrl-attrib.maplibregl-compact', { timeout: 5000 });
+    await wait(page, 500);
+    assert.strictEqual(await page.evaluate(() => document.querySelector('.maplibregl-ctrl-attrib').classList.contains('maplibregl-compact-show')), false);
+  } finally { await close(); }
+});
+
+test('vektor: semasa navigasi ⓘ hak cipta tidak bertindih dengan butang kanan (🔍 cari, kongsi, suara)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      state.manualLoc = false;
+      setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() }); await w(50);
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(400);
+      startNav(); await w(300);
+    });
+    await page.waitForSelector('.maplibregl-ctrl-attrib.maplibregl-compact', { timeout: 5000 });
+    const hits = await page.evaluate(() => {
+      const r = document.querySelector('.maplibregl-ctrl-attrib').getBoundingClientRect();
+      return ['btnAlong', 'btnShareTrip', 'btnSound'].filter(id => {
+        const b = document.getElementById(id), q = b.getBoundingClientRect();
+        if (!q.width || getComputedStyle(b).display === 'none') return false;
+        return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top;
+      });
+    });
+    assert.deepStrictEqual(hits, []);
+  } finally { await close(); }
+});

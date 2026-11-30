@@ -542,6 +542,7 @@
     .maplibregl-popup-content button { padding:7px 12px; margin:6px 6px 0 0; border-radius:999px; background:var(--sheet-2); }
     .jk-tip .maplibregl-popup-content { padding:4px 8px; font-size:12px; }
     .maplibregl-ctrl-attrib { font-size:10px; }
+    .maplibregl-ctrl-top-right { margin-right:62px; }   /* ⓘ di kiri lajur butang kanan, tidak tersorok di belakangnya */
     .maplibregl-canvas { touch-action:none; -webkit-user-select:none; user-select:none; }
     .leaflet-popup-content button { padding:7px 12px; margin:6px 6px 0 0; border-radius:999px; background:var(--sheet-2); }
     .pop-muted { color:var(--muted); font-size:13px; }
@@ -927,6 +928,12 @@
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
     ml.touchZoomRotate.disableRotation();
     ml.addControl(new ML.AttributionControl({ compact: true }), 'top-right');
+    // MapLibre memulakan kotak hak cipta compact dalam keadaan TERBUKA dan hanya menutupnya bila peta di-drag; semasa navigasi tiada drag.
+    var tidy = function () {
+      var el = ml.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact');
+      if (el) { el.classList.remove('maplibregl-compact-show'); ml.off('idle', tidy); }
+    };
+    ml.on('idle', tidy);
     this.attributionControl = { setPosition: function () {} };
     this._styled = false; this._q = []; this._lines = []; this._popup = null;
     ml.on('style.load', function () { self._styled = true; self._q.splice(0).forEach(function (f) { f(); }); });
