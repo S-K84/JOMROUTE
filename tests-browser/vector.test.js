@@ -154,5 +154,22 @@ test('vektor gagal dimuat (gaya tidak sampai): beralih ke peta lama, ingat pilih
     await page.waitForFunction(() => window.__appStarted === true && !window.__GL && !!document.querySelector('.leaflet-tile-pane'),
       null, { timeout: 20000, polling: 200 });
     assert.strictEqual(await page.evaluate(() => localStorage.getItem('jk_engine')), 'raster');
+    await page.waitForFunction(() => /Peta vektor tidak dapat dimuat|vector map could not load/.test(document.getElementById('toast').textContent),
+      null, { timeout: 10000 });
+  } finally { await close(); }
+});
+
+test('Tetapan > Paparan peta: baris "Peta vektor" menunjuk enjin semasa dan menukarnya (jk_engine) lalu memuat semula', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(() => openSet('mapd'));
+    const sw = '[data-toggle="vecMap"] .switch';
+    await page.waitForSelector(sw, { timeout: 3000 });
+    assert.ok((await page.getAttribute(sw, 'class')).includes('on'));
+    await Promise.all([page.waitForNavigation(), page.click('[data-toggle="vecMap"]')]);
+    await page.waitForFunction(() => window.__appStarted === true, null, { timeout: 15000 });
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem('jk_engine')), 'raster');
+    assert.strictEqual(await page.evaluate(() => !!window.__GL), false);
   } finally { await close(); }
 });
