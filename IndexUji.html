@@ -957,7 +957,7 @@
     return out([t[0] + m, t[1] + m, t[2] + m], a);
   }
   function fill(p) { var q = hsv(p); return fromHsv(q.h, q.s * 0.8, 0.08 + 0.18 * q.v, p.a); }
-  function line(p) { var q = hsv(p); return fromHsv(q.h, q.s * 0.8, 0.12 + 0.5 * Math.pow(q.v, 3), p.a); }
+  function line(p) { var q = hsv(p); return fromHsv(q.h, q.s * 0.55, 0.12 + 0.5 * Math.pow(q.v, 3), p.a); }   // ketepuan .55: jalan oren tidak keperangan
   function textLight(p) { return out([p.r, p.g, p.b].map(function (x) { return 0.45 + 0.5 * (1 - x / 255); }), p.a); }
   function halo(p) { return out([p.r, p.g, p.b].map(function (x) { return 0.05 + 0.15 * x / 255; }), p.a); }
   function walk(v, f) {
@@ -1678,6 +1678,7 @@ const EN = {
     'Automatic: while navigating, the speed limit comes from the OpenStreetMap map (not every road has data). ' +
     'The speedometer turns red and the voice warns you when you exceed it.', 'Automatik (ikut jalan)': 'Automatic (follow road)',
   'Notifikasi dalam aplikasi': 'In-app notifications', 'Amaran laporan di hadapan': 'Alerts for reports ahead', 'Peringatan anak': 'Child reminder',
+  '👶 Jangan lupa periksa tempat duduk belakang': "👶 Don't forget to check the back seat",
   'Bila tiba di destinasi, JomRoute mengingatkan anda (paparan & suara) supaya memeriksa tempat duduk belakang.':
     'When you arrive, JomRoute reminds you (screen & voice) to check the back seat.',
   'Rumah, kerja & kegemaran': 'Home, work & favourites', 'Pintasan pantas untuk perjalanan biasa': 'Quick shortcuts for usual trips',

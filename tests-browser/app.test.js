@@ -1419,3 +1419,20 @@ for (const file of FILES) test(`${file}: tempat tersimpan boleh ditukar nama (Ru
     assert.deepStrictEqual(await page.evaluate(() => places().favs.map(f => f.title)), ['Rumah Mak <b>']);
   } finally { await close(); }
 });
+
+// ---- Peringatan anak pada kad "Sampai" mesti ikut bahasa (rakaman iPhone 30 Nov 2026: app English memaparkan teks Melayu)
+for (const file of FILES) test(`${file}: kad tiba dalam English memaparkan peringatan anak dalam English`, async () => {
+  const { page, errors, close } = await open(file);
+  try {
+    await page.evaluate(() => setVoiceLang('en'));
+    await wait(page, 150);
+    const txt = await page.evaluate(async () => {
+      S.childReminder = true; state.dest = { title: 'Ujian', lat: 3.2, lng: 101.7 };
+      arrive(); await new Promise(r => setTimeout(r, 200));
+      return document.getElementById('arriveChild').textContent;
+    });
+    assert.doesNotMatch(txt, /Jangan lupa/, txt);
+    assert.match(txt, /back seat/i, txt);
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});

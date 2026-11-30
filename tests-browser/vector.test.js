@@ -241,7 +241,10 @@ test('mod malam vektor: fungsi warna — tanah gelap, JALAN LEBIH CERAH daripada
     });
     assert.ok(lum(r.land) < 0.3, 'tanah → ' + r.land);
     assert.ok(lum(r.roadW) - lum(r.land) > 0.25, `jalan putih ${r.roadW} vs tanah ${r.land}`);   // dahulu hanya +0.045
-    assert.ok(lum(r.roadO) - lum(r.land) > 0.2, `jalan oren ${r.roadO} vs tanah ${r.land}`);       // dahulu -0.077 (lebih gelap daripada tanah)
+    assert.ok(lum(r.roadO) - lum(r.land) > 0.2, `jalan oren ${r.roadO} vs tanah ${r.land}`);
+    const sat = c => { const m = c.match(/[\d.]+/g).map(Number).slice(0, 3), mx = Math.max(...m); return (mx - Math.min(...m)) / mx; };
+    assert.ok(sat(r.roadO) < 0.28, `jalan oren kurang keperangan (ketepuan ${sat(r.roadO).toFixed(2)}, dahulu 0.35): ${r.roadO}`);
+    assert.ok(sat(r.roadW) < 0.02, 'jalan putih kekal neutral: ' + r.roadW);       // dahulu -0.077 (lebih gelap daripada tanah)
     ['park', 'water', 'bld'].forEach(k => assert.ok(lum(r[k]) < 0.3, k + ' → ' + r[k]));
     assert.ok(lum(r.txtK) > 0.8, 'tulisan hitam → ' + r.txtK);
     assert.ok(lum(r.halo) < 0.25, 'halo putih → ' + r.halo);
