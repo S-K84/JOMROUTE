@@ -1436,3 +1436,42 @@ for (const file of FILES) test(`${file}: kad tiba dalam English memaparkan perin
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+// ---- Peta ikut kereta: selepas pengguna seret peta, butang "Pusatkan" muncul dan peta kembali ikut dalam 5 saat (saluran uji)
+test('IndexUji.html: seret peta semasa navigasi → butang Pusatkan muncul; tekan = peta ikut semula; tanpa navigasi tiada butang', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    const noNav = await page.evaluate(() => { map.fire('dragstart'); return document.getElementById('recenterPill').classList.contains('on'); });
+    assert.strictEqual(noNav, false, 'butang tidak patut muncul tanpa navigasi');
+    await startNav(page);
+    const r = await page.evaluate(async () => {
+      map.fire('dragstart');
+      const p = document.getElementById('recenterPill');
+      const shown = p.classList.contains('on'), followOff = state.follow === false;
+      p.click(); await new Promise(x => setTimeout(x, 100));
+      return { shown, followOff, followOn: state.follow === true, hidden: !p.classList.contains('on') };
+    });
+    assert.deepStrictEqual(r, { shown: true, followOff: true, followOn: true, hidden: true });
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('IndexUji.html: peta kembali ikut kereta sendiri dalam 5 saat selepas diseret (dahulu 8 saat)', async () => {
+  const { page, close } = await open('IndexUji.html');
+  try {
+    await startNav(page);
+    await page.evaluate(() => map.fire('dragstart'));
+    await wait(page, 5600);
+    const r = await page.evaluate(() => ({ follow: state.follow, shown: document.getElementById('recenterPill').classList.contains('on') }));
+    assert.deepStrictEqual(r, { follow: true, shown: false });
+  } finally { await close(); }
+});
+
+test('IndexUji.html: butang Pusatkan diterjemah dalam English', async () => {
+  const { page, close } = await open('IndexUji.html');
+  try {
+    await page.evaluate(() => setVoiceLang('en'));
+    await wait(page, 200);
+    assert.match(await page.evaluate(() => document.getElementById('recenterPill').textContent), /Re-center/);
+  } finally { await close(); }
+});

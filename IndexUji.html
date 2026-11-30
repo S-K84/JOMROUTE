@@ -654,6 +654,7 @@
   <div id="navPills">
     <button class="pill" id="sharePill" aria-label="Urus perkongsian perjalanan">📡 Berkongsi langsung</button>
     <button class="pill" id="viaPill" aria-label="Batal titik singgah"></button>
+    <button class="pill" id="recenterPill" aria-label="Pusatkan peta pada kereta">📍 Pusatkan</button>
   </div>
   <div id="trackCard" role="region" aria-label="Jejak perjalanan" aria-live="polite">
     <div class="q"><span class="e" aria-hidden="true">🚗</span>
@@ -1425,15 +1426,18 @@ function meIcon() {
       (ME_SHAPES[S.travel === 'walk' ? 'walk' : S.travel === 'moto' ? 'moto' : S.carIcon] || ME_SHAPES.arrow) + '</svg></div></div>' });
 }
 const meMarker = L.marker([0, 0], { zIndexOffset: 1000, icon: meIcon() });
-// Peta ikut kereta. Bila pengguna gerakkan peta semasa navigasi, peta kembali ikut kereta selepas 8 saat (seperti Waze).
+// Peta ikut kereta. Bila pengguna gerakkan peta semasa navigasi, butang "Pusatkan" muncul dan peta kembali ikut kereta selepas 5 saat (dahulu 8).
 let followTimer = null;
 map.on('dragstart', () => {
   state.follow = false;
   clearTimeout(followTimer);
-  if (state.navigating) followTimer = setTimeout(recenter, 8000);
+  $('recenterPill').classList.toggle('on', !!state.navigating);
+  if (state.navigating) followTimer = setTimeout(recenter, 5000);
 });
+document.getElementById('recenterPill').onclick = () => recenter();   // $ belum ditakrif di sini
 function recenter() {
   clearTimeout(followTimer);
+  $('recenterPill').classList.remove('on');
   state.follow = true;
   if (state.me) followMe(true);
 }
@@ -1651,7 +1655,7 @@ const EN = {
   'Paparan dan suara menggunakan bahasa yang sama.': 'Screens and voice use the same language.',
   'Halang skrin kunci semasa navigasi': 'Keep screen on during navigation', 'Mod gelap': 'Dark mode', 'Ikut telefon': 'Follow phone',
   'Malam sahaja (7 mlm – 7 pg)': 'Night only (7 pm – 7 am)', 'Sentiasa': 'Always', 'Tidak pernah': 'Never',
-  'Peta vektor': 'Vector map', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
+  'Peta vektor': 'Vector map', '📍 Pusatkan': '📍 Re-center', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
   'Peta vektor tidak dapat dimuat. Peta lama digunakan.': 'The vector map could not load. Using the old map.',
   'Kekalkan utara di atas': 'Keep north up', 'Zum automatik': 'Auto zoom', 'Zum keluar bila laju, zum masuk dekat simpang':
     'Zoom out when fast, zoom in near junctions', 'Ikon kenderaan': 'Vehicle icon', 'Anak panah': 'Arrow', 'Kereta': 'Car',
@@ -4447,7 +4451,7 @@ function arrive() {
 
 function cancelRoute() {
   state.routeReq = (state.routeReq || 0) + 1; // batalkan permintaan laluan yang masih berjalan
-  releaseWakeLock(); clearTimeout(followTimer);
+  releaseWakeLock(); clearTimeout(followTimer); $('recenterPill').classList.remove('on');
   state.navigating = false; state.routes = []; state.autoStart = false;
   state.roadLimit = 0; state.slRoute = null; state.slInt = []; state.shownLimit = 0; renderSpeedSign();
   clearSignals();
