@@ -1654,7 +1654,7 @@ const EN = {
   'Kembangkan / kecilkan': 'Expand / collapse', 'Terkini': 'Recent', 'Rumah': 'Home', 'Kerja': 'Work', 'Kegemaran': 'Favourites',
   'Tetapkan lokasi': 'Set location', 'Tetapkan': 'Set', 'Destinasi': 'Destination', 'Destinasi yang anda tuju akan muncul di sini.':
     'Destinations you go to will appear here.', 'Mula': 'Go', 'Pulang ke rumah?': 'Heading home?', 'Ke tempat kerja?': 'Going to work?', 'Navigasi terus dengan laluan disyorkan': 'Start navigation on the recommended route', 'Cadangan perjalanan': 'Trip suggestions', 'Pagi: ke tempat kerja': 'Morning: to work', 'petang: pulang ke rumah': 'evening: heading home', 'Isnin–Jumaat. Bila anda buka aplikasi pukul 6–10 pagi atau 4–9 petang, JomRoute bertanya sekali sehari. Simpan Rumah & Kerja dahulu.': 'Monday–Friday. When you open the app between 6–10 am or 4–9 pm, JomRoute asks once a day. Save Home & Work first.', 'Kongsi': 'Share', 'Kongsi ke WhatsApp': 'Share to WhatsApp',
-  'Elak tol': 'Avoid tolls', '✓ Elak tol': '✓ Avoid tolls', 'Terpantas': 'Fastest', 'Tiada laporan di laluan ini': 'No reports on this route',
+  'Elak tol': 'Avoid tolls', '✓ Elak tol': '✓ Avoid tolls', 'Terpantas': 'Fastest', 'Tiada laporan di laluan ini': 'No reports on this route', '⛴️ Termasuk feri': '⛴️ Includes a ferry',
   'Kemudian': 'Then', 'Tamat navigasi': 'End navigation', 'Senarai belokan': 'Turn list', 'Lihat senarai belokan': 'View turn list',
   'Belokan seterusnya': 'Next turns', 'Laporan di hadapan': 'Reports ahead', 'Destinasi ': 'Destination ',
   'Tiada lagi belokan. Teruskan ke destinasi.': 'No more turns. Continue to your destination.',
@@ -3840,6 +3840,7 @@ function renderRouteChoices() {
         <span class="meta">${esc(r.distanceText)}</span></div>
       <div class="meta">Tiba ${clock(Date.now() + r.durationSec * 1000)} · melalui ${esc(r.summary || '—')}</div>
       ${fuelCost(r.distanceM) ? `<div class="meta">⛽ ~RM ${fuelCost(r.distanceM)}</div>` : ''}
+      ${(r.steps || []).some(st => /^ferry/.test(st.maneuver || '')) ? '<div class="meta">⛴️ Termasuk feri</div>' : ''}
       ${r.delaySec != null ? `<div class="meta">${delayHtml(r.delaySec)}</div>` : ''}
       ${jamSummary(r) ? `<div class="meta jam-warn">${esc(jamSummary(r))}</div>` : ''}
       <div class="meta">${hz.length ? hz.length + ' laporan: ' + icons : 'Tiada laporan di laluan ini'}</div>
