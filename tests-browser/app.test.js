@@ -259,9 +259,9 @@ for (const file of FILES) test(`${file}: laluan dengan kemalangan dilaporkan —
   } finally { await close(); }
 });
 
-// Saluran uji sahaja (2026.12.01-e): kad laluan memberitahu jika laluan ada feri (maneuver 'ferry' dari Google).
-test('IndexUji.html: kad laluan dengan langkah feri memaparkan "Termasuk feri"; laluan tanpa feri tidak', async () => {
-  const { page, errors, close } = await open('IndexUji.html');
+// Kad laluan memberitahu jika laluan ada feri (maneuver 'ferry' dari Google).
+for (const file of FILES) test(`${file}: kad laluan dengan langkah feri memaparkan "Termasuk feri"; laluan tanpa feri tidak`, async () => {
+  const { page, errors, close } = await open(file);
   try {
     const r = await page.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms));
