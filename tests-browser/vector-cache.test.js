@@ -100,15 +100,15 @@ for (const file of FILES) test(`${file}: simpanan luput (8 hari) tetap dipakai b
   } finally { await close(); }
 });
 
-// ---- Muat turun awal jubin sepanjang laluan (saluran uji): kawasan di hadapan ada walaupun isyarat putus.
+// ---- Muat turun awal jubin sepanjang laluan (kedua-dua fail): kawasan di hadapan ada walaupun isyarat putus.
 const tileOf = (lat, lng, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };
 const line = (lat0, lat1, n) => Array.from({ length: n + 1 }, (_, i) => ({ lat: lat0 + (lat1 - lat0) * i / n, lng: 101.7 }));
 const keysOf = page => page.evaluate(async () => (await (await caches.open('jk-vtiles-v1')).keys()).map(r => r.url).filter(u => /\/t\/14\//.test(u)));
 const pre = (page, pts) => page.evaluate(p => (typeof window.__glPrefetch === 'function' ? window.__glPrefetch(p) : 'TIADA __glPrefetch'), pts);
 const T = (x, y) => `https:\/\/tiles.openfreemap.org/t/14/${x}/${y}.png`;
 
-test('jubin sepanjang laluan 11 km disimpan: tiga jubin lebar (jubin di tengah dan jirannya)', async () => {
-  const { page, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of FILES) test(`${file}: jubin sepanjang laluan 11 km disimpan: tiga jubin lebar (jubin di tengah dan jirannya)`, async () => {
+  const { page, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     const n = await pre(page, line(3.10, 3.20, 100));
@@ -119,8 +119,8 @@ test('jubin sepanjang laluan 11 km disimpan: tiga jubin lebar (jubin di tengah d
   } finally { await close(); }
 });
 
-test('laluan sangat panjang (330 km): dihadkan 250 jubin, bermula dari awal laluan', async () => {
-  const { page, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of FILES) test(`${file}: laluan sangat panjang (330 km): dihadkan 250 jubin, bermula dari awal laluan`, async () => {
+  const { page, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     const n = await pre(page, line(3.0, 6.0, 3000));
@@ -131,8 +131,8 @@ test('laluan sangat panjang (330 km): dihadkan 250 jubin, bermula dari awal lalu
   } finally { await close(); }
 });
 
-test('kegagalan muat awal TIDAK mencetuskan peralihan ke peta lama dan tidak mengira sebagai kegagalan peta', async () => {
-  const { page, vnet, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of FILES) test(`${file}: kegagalan muat awal TIDAK mencetuskan peralihan ke peta lama dan tidak mengira sebagai kegagalan peta`, async () => {
+  const { page, vnet, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     vnet.block = true;
@@ -143,8 +143,8 @@ test('kegagalan muat awal TIDAK mencetuskan peralihan ke peta lama dan tidak men
   } finally { await close(); }
 });
 
-test('jubin yang sudah disimpan tidak dimuat semula (jimat data)', async () => {
-  const { page, vnet, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of FILES) test(`${file}: jubin yang sudah disimpan tidak dimuat semula (jimat data)`, async () => {
+  const { page, vnet, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     const first = await pre(page, line(3.10, 3.15, 50));
@@ -155,8 +155,8 @@ test('jubin yang sudah disimpan tidak dimuat semula (jimat data)', async () => {
   } finally { await close(); }
 });
 
-test('luar talian (navigator.onLine = false): tiada permintaan langsung', async () => {
-  const { page, vnet, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of FILES) test(`${file}: luar talian (navigator.onLine = false): tiada permintaan langsung`, async () => {
+  const { page, vnet, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     await goOffline(page, vnet, false);
@@ -168,8 +168,8 @@ test('luar talian (navigator.onLine = false): tiada permintaan langsung', async 
   } finally { await close(); }
 });
 
-test('mula navigasi memuat awal jubin laluan; laluan baharu (kira semula) memuat awal jubin laluan itu pula', async () => {
-  const { page, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of FILES) test(`${file}: mula navigasi memuat awal jubin laluan; laluan baharu (kira semula) memuat awal jubin laluan itu pula`, async () => {
+  const { page, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     await page.evaluate(async () => {
