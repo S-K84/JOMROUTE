@@ -4,6 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { open } = require('./harness');
 
+/** Tunggu sehingga fn(arg) dalam halaman benar. JANGAN guna page.waitForFunction dengan fungsi async: Promise dianggap benar serta-merta. */
+const until = async (page, fn, arg, ms = 10000) => {
+  const t = Date.now();
+  for (;;) { if (await page.evaluate(fn, arg)) return true; if (Date.now() - t > ms) throw new Error('until: tamat masa'); await page.waitForTimeout(200); }
+};
 const FILES = ['Index.html', 'IndexUji.html'];
 const ready = page => page.waitForFunction(() => window.__glReady === true, null, { timeout: 15000 });
 const U = n => `jkc:\/\/https:\/\/tiles.openfreemap.org/t/${n}.png`;   // protokol simpanan + alamat jubin palsu
@@ -22,7 +27,7 @@ for (const file of FILES) test(`${file}: gaya & jubin disimpan: selepas dimuat s
   const { page, vnet, errors, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
-    await page.waitForFunction(async () => map._ml.areTilesLoaded() && (await (await caches.open('jk-vtiles-v1')).keys()).length >= 2, null, { timeout: 10000 });
+    await until(page, async () => map._ml.areTilesLoaded() && (await (await caches.open('jk-vtiles-v1')).keys()).length >= 2);
     vnet.block = true;
     await page.reload();
     await page.waitForFunction(() => window.__appStarted === true, null, { timeout: 15000 });
@@ -92,5 +97,91 @@ for (const file of FILES) test(`${file}: simpanan luput (8 hari) tetap dipakai b
     const before = await page.evaluate(() => window.__glStat.net);
     assert.strictEqual(await get(page, U('5/5/6')), 'ok');
     assert.ok(await page.evaluate(() => window.__glStat.net) > before, 'dalam talian: disegarkan dari rangkaian');
+  } finally { await close(); }
+});
+
+// ---- Muat turun awal jubin sepanjang laluan (saluran uji): kawasan di hadapan ada walaupun isyarat putus.
+const tileOf = (lat, lng, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };
+const line = (lat0, lat1, n) => Array.from({ length: n + 1 }, (_, i) => ({ lat: lat0 + (lat1 - lat0) * i / n, lng: 101.7 }));
+const keysOf = page => page.evaluate(async () => (await (await caches.open('jk-vtiles-v1')).keys()).map(r => r.url).filter(u => /\/t\/14\//.test(u)));
+const pre = (page, pts) => page.evaluate(p => (typeof window.__glPrefetch === 'function' ? window.__glPrefetch(p) : 'TIADA __glPrefetch'), pts);
+const T = (x, y) => `https:\/\/tiles.openfreemap.org/t/14/${x}/${y}.png`;
+
+test('jubin sepanjang laluan 11 km disimpan: tiga jubin lebar (jubin di tengah dan jirannya)', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const n = await pre(page, line(3.10, 3.20, 100));
+    assert.ok(typeof n === 'number' && n >= 15 && n <= 90, 'jubin dimuat: ' + n);
+    const keys = await keysOf(page), [x, y] = tileOf(3.15, 101.7, 14);
+    assert.ok(keys.includes(T(x, y)), 'jubin di tengah laluan');
+    assert.ok(keys.includes(T(x + 1, y)) && keys.includes(T(x - 1, y)), 'jubin jiran kiri dan kanan');
+  } finally { await close(); }
+});
+
+test('laluan sangat panjang (330 km): dihadkan 250 jubin, bermula dari awal laluan', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const n = await pre(page, line(3.0, 6.0, 3000));
+    assert.ok(typeof n === 'number' && n <= 250 && n >= 200, 'jubin dimuat: ' + n);
+    const keys = await keysOf(page), [sx, sy] = tileOf(3.0, 101.7, 14), [ex, ey] = tileOf(6.0, 101.7, 14);
+    assert.ok(keys.includes(T(sx, sy)), 'awal laluan ada');
+    assert.ok(!keys.includes(T(ex, ey)), 'hujung laluan (di luar had) tiada');
+  } finally { await close(); }
+});
+
+test('kegagalan muat awal TIDAK mencetuskan peralihan ke peta lama dan tidak mengira sebagai kegagalan peta', async () => {
+  const { page, vnet, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    vnet.block = true;
+    const n = await pre(page, line(3.10, 3.20, 100));
+    assert.strictEqual(n, 0);
+    assert.ok(await page.evaluate(() => window.__glStat.run === 0 && window.__glStat.fail === 0), 'bilangan kegagalan peta tidak berubah');
+    assert.strictEqual(await staysVector(page), true);
+  } finally { await close(); }
+});
+
+test('jubin yang sudah disimpan tidak dimuat semula (jimat data)', async () => {
+  const { page, vnet, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    const first = await pre(page, line(3.10, 3.15, 50));
+    assert.ok(typeof first === 'number' && first > 5, 'kali pertama memuat jubin: ' + first);
+    const before = vnet.n;
+    assert.strictEqual(await pre(page, line(3.10, 3.15, 50)), first, 'kiraan sama (dari simpanan)');
+    assert.strictEqual(vnet.n, before, 'tiada permintaan rangkaian kali kedua');
+  } finally { await close(); }
+});
+
+test('luar talian (navigator.onLine = false): tiada permintaan langsung', async () => {
+  const { page, vnet, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await goOffline(page, vnet, false);
+    await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }));
+    const before = vnet.n;
+    assert.ok(await page.evaluate(() => typeof window.__glPrefetch === 'function'), '__glPrefetch wujud');
+    assert.strictEqual(await pre(page, line(3.10, 3.20, 100)), 0);
+    assert.strictEqual(vnet.n, before);
+  } finally { await close(); }
+});
+
+test('mula navigasi memuat awal jubin laluan; laluan baharu (kira semula) memuat awal jubin laluan itu pula', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      state.manualLoc = false;
+      setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() }); await w(50);
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(400);
+      startNav(); await w(100);
+    });
+    await until(page, async () => (await (await caches.open('jk-vtiles-v1')).keys()).filter(r => /\/t\/14\//.test(r.url)).length >= 15);
+    await page.evaluate(() => { state.routes[state.selRoute].pts = [{ lat: 4.0, lng: 101.7 }, { lat: 4.05, lng: 101.7 }]; resetNavRoute(); });
+    const [x, y] = tileOf(4.02, 101.7, 14);
+    await until(page, async u => (await (await caches.open('jk-vtiles-v1')).keys()).some(r => r.url === u), T(x, y));
   } finally { await close(); }
 });
