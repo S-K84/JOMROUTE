@@ -97,13 +97,25 @@ async function open(file, opts, extra) {
   const vector = !!(extra && extra.vector);
   if (!vector) await page.addInitScript(() => { try { localStorage.setItem('jk_engine', 'raster'); } catch (e) { /* tiada storan */ } });
   if (extra && extra.dark) await page.addInitScript(() => { try { localStorage.setItem('jk_settings', JSON.stringify({ tripSuggest: false, dark: 'always' })); } catch (e) { /* tiada storan */ } });
+  // vnet: n = bilangan permintaan ke tiles.openfreemap.org; block = true → semua permintaan peta diputuskan (rangkaian peta mati).
+  // Jubin raster 1x1 palsu di /t/{z}/{x}/{y}.png (jubin 404 di /t/404/) menggantikan jubin vektor sebenar.
+  const vnet = { n: 0, block: false };
   if (vector) {
-    await page.route('https://tiles.openfreemap.org/**', r => (extra.styleFail ? r.abort() : r.fulfill({
-      status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ version: 8, name: 'ujian',
-        sources: { u: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '© Ujian OpenFreeMap' } },   // kawalan hak cipta hanya wujud bila ada sumber beratribusi
-        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4d8' } },
-          { id: 'u', type: 'line', source: 'u', paint: { 'line-color': '#3366aa' } }] }) })));
+    const cors = { 'Access-Control-Allow-Origin': '*' };
+    await page.route('https://tiles.openfreemap.org/**', r => {
+      const u = r.request().url();
+      vnet.n++;
+      if (extra.styleFail || vnet.block) return r.abort();
+      if (/\/t\/404\//.test(u)) return r.fulfill({ status: 404, headers: cors, body: '' });
+      if (/\/t\//.test(u)) return r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: TILE_PNG });
+      return r.fulfill({ status: 200, contentType: 'application/json', headers: cors,
+        body: JSON.stringify({ version: 8, name: 'ujian',
+          sources: { u: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '© Ujian OpenFreeMap' },   // kawalan hak cipta hanya wujud bila ada sumber beratribusi
+            t: { type: 'raster', tiles: ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.png'], tileSize: 256 } },
+          layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4d8' } },
+            { id: 't', type: 'raster', source: 't' },
+            { id: 'u', type: 'line', source: 'u', paint: { 'line-color': '#3366aa' } }] }) });
+    });
   }
   // Cadangan perjalanan bergantung pada jam (petang hari kerja → kad "Pulang ke rumah?"), jadi dimatikan secara lalai
   // supaya ujian lain tidak bergantung pada masa CI. Ujian cadangan perjalanan menghidupkannya sendiri.
@@ -130,7 +142,7 @@ async function open(file, opts, extra) {
   }
   await page.goto(`http://127.0.0.1:${server.address().port}/page/${file}`);
   await page.waitForFunction(() => window.__appStarted === true, null, { timeout: 15000 });
-  return { page, errors, tiles, server, close: async () => { await browser.close(); server.close(); } };
+  return { page, errors, tiles, vnet, server, close: async () => { await browser.close(); server.close(); } };
 }
 
 module.exports = { open, ROUTE };
