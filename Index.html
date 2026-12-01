@@ -911,7 +911,7 @@
   // Gaya & TileJSON ('jkn'): rangkaian dahulu (3 s jika ada simpanan), simpanan bila gagal. Jubin, fon, sprite ('jkc'): simpanan dahulu (7 hari);
   // yang luput pun dipakai bila tiada rangkaian. Ralat berstatus (404 = jubin kosong) dibawa seperti biasa dan BUKAN kegagalan rangkaian.
   // V_FAIL kegagalan rangkaian berturut-turut, dalam talian, tanpa simpanan → peta lama (fail()). Sebarang kejayaan menetapkan semula bilangan.
-  var VC = 'jk-vtiles-v1', V_MAX = 1500, V_TTL = 7 * 864e5, V_FAIL = 12, vst = { hit: 0, net: 0, fail: 0, run: 0, puts: 0 };
+  var VC = 'jk-vtiles-v1', V_MAX = 1500, V_TTL = 7 * 864e5, V_FAIL = 12, vst = { hit: 0, net: 0, fail: 0, run: 0, puts: 0, pre: 0 };
   var vcache = (function () {
     try { return window.caches && window.isSecureContext ? caches.open(VC).catch(function () { return null; }) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); }
   })();
@@ -920,10 +920,10 @@
     var ks = await c.keys();
     if (ks.length > V_MAX) await Promise.all(ks.slice(0, ks.length - Math.round(V_MAX * 0.8)).map(function (k) { return c.delete(k); }));
   }
-  async function vfetch(params, ctl, netFirst) {
+  async function vfetch(params, ctl, netFirst, quiet) {   // quiet: muat awal, tidak menjejaskan bilangan kegagalan peta
     var url = params.url.slice(6), type = params.type, c = await vcache, hit = null;
     try { hit = c ? await c.match(url) : null; } catch (e) { hit = null; }
-    if (hit && !netFirst && Date.now() - Number(hit.headers.get('X-JK-Time') || 0) < V_TTL) { vst.hit++; vst.run = 0; return { data: await vbody(hit, type) }; }
+    if (hit && !netFirst && Date.now() - Number(hit.headers.get('X-JK-Time') || 0) < V_TTL) { vst.hit++; if (!quiet) vst.run = 0; return { data: await vbody(hit, type) }; }
     var ac = new AbortController(), timer = hit ? setTimeout(function () { ac.abort(); }, netFirst ? 3000 : 8000) : 0;
     if (ctl && ctl.signal) ctl.signal.addEventListener('abort', function () { ac.abort(); });
     try {
@@ -935,16 +935,59 @@
           return c.put(url, new Response(b, { headers: { 'Content-Type': b.type || 'application/octet-stream', 'X-JK-Time': String(Date.now()) } }));
         }).then(function () { if (++vst.puts % 40 === 0) return vprune(c); }).catch(function () { /* simpanan gagal: abaikan */ });
       }
-      vst.net++; vst.run = 0;
+      vst.net++; if (!quiet) vst.run = 0;
       return { data: await vbody(r, type) };
     } catch (e) {
       clearTimeout(timer);
       if (ctl && ctl.signal && ctl.signal.aborted) throw e;   // dibatalkan oleh MapLibre: bukan kegagalan
-      if (hit && !(e.status && e.status < 500)) { vst.hit++; vst.run = 0; return { data: await vbody(hit, type) }; }
-      if (!e.status) { vst.fail++; if (++vst.run >= V_FAIL && navigator.onLine !== false) fail(); }
+      if (hit && !(e.status && e.status < 500)) { vst.hit++; if (!quiet) vst.run = 0; return { data: await vbody(hit, type) }; }
+      if (!e.status && !quiet) { vst.fail++; if (++vst.run >= V_FAIL && navigator.onLine !== false) fail(); }
       throw e;
     }
   }
+  // ---- Muat turun awal jubin sepanjang laluan (zum 14, tiga jubin lebar, maks 250 jubin / 20 MB, bermula dari awal laluan): bila isyarat putus
+  // di tengah jalan, kawasan di hadapan masih ada. Jubin yang sudah disimpan tidak dimuat semula. Kegagalan senyap (quiet), tidak mencetuskan peta lama.
+  var PRE_MAX = 250, PRE_BYTES = 20e6;
+  function tileXY(lat, lng, z) {
+    var n = Math.pow(2, z), r = lat * RAD;
+    return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)];
+  }
+  window.__glPrefetch = async function (pts) {
+    try {
+      var map = window.__glMap;
+      if (!map || !pts || !pts.length || navigator.onLine === false || (navigator.connection && navigator.connection.saveData)) return 0;
+      var ml = map._ml, tpl = null, z = 14, ids = Object.keys(ml.getStyle().sources);
+      for (var s = 0; s < ids.length && !tpl; s++) {
+        var src = ml.getSource(ids[s]);
+        if (src && src.tiles && src.tiles[0] && src.tiles[0].indexOf('https:\/\/tiles.openfreemap.org') === 0) { tpl = src.tiles[0]; z = Math.min(src.maxzoom || 14, 14); }
+      }
+      if (!tpl) return 0;
+      var seen = {}, list = [], last = '';
+      for (var i = 0; i < pts.length && list.length < PRE_MAX; i++) {
+        var t = tileXY(pts[i].lat, pts[i].lng, z), k = t[0] + ',' + t[1];
+        if (k === last) continue;
+        last = k;
+        for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {
+          var kk = (t[0] + dx) + ',' + (t[1] + dy);
+          if (!seen[kk]) { seen[kk] = 1; list.push([t[0] + dx, t[1] + dy]); }
+        }
+      }
+      list = list.slice(0, PRE_MAX);
+      var done = 0, bytes = 0, next = 0;
+      var worker = async function () {
+        while (next < list.length && bytes < PRE_BYTES && navigator.onLine !== false) {
+          var u = list[next++];
+          try {
+            var r = await vfetch({ url: 'jkc:\/\/' + tpl.replace('{z}', z).replace('{x}', u[0]).replace('{y}', u[1]), type: 'arrayBuffer' }, null, false, true);
+            bytes += r.data.byteLength; done++;
+          } catch (e) { /* tiada rangkaian: diam */ }
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      vst.pre += done;
+      return done;
+    } catch (e) { return 0; }
+  };
   window.__glStat = vst; window.__glCache = { fetch: vfetch };
   ML.addProtocol('jkc', function (p, c) { return vfetch(p, c, false); });
   ML.addProtocol('jkn', function (p, c) { return vfetch(p, c, true); });
@@ -2987,7 +3030,7 @@ function showSkrinInfo() {
   } catch (_) { /* abaikan */ }
   e.textContent = 'Skrin: lebar ' + window.innerWidth + ', halaman ' + de.scrollWidth + ', skala ' + (vv ? vv.scale.toFixed(2) : '?') +
     ', dpr ' + window.devicePixelRatio + ', fizikal ' + screen.width + lebar +
-    (window.__glStat ? ' · jubin vektor: simpanan ' + window.__glStat.hit + ', rangkaian ' + window.__glStat.net + ', gagal ' + window.__glStat.fail : '') +
+    (window.__glStat ? ' · jubin vektor: simpanan ' + window.__glStat.hit + ', rangkaian ' + window.__glStat.net + ', gagal ' + window.__glStat.fail + ', dimuat awal ' + window.__glStat.pre : '') +
     (store.get('jk_skrin') ? ' · terpotong/dizum terakhir: ' + store.get('jk_skrin') : '');
 }
 /** Pemilik sahaja: bila pembersihan setiap jam (`cleanup`) terakhir berjalan; amaran jika > 3 jam (pencetus mungkin berhenti / projek dalam Sampah). */
@@ -3953,6 +3996,7 @@ function startNav() {
   state.navigating = true; state.follow = true;
   if (geoLow) startGeo(false);
   state.routePts = state.routes[state.selRoute].pts;
+  if (window.__glPrefetch) window.__glPrefetch(state.routePts);   // jubin laluan disimpan awal (peta kekal ada jika isyarat putus)
   state.stepIdx = 0; state.meSeg = 0; state.spoken = {};
   state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.stopSince = 0; state.saidNear = false; state.lastTickT = 0;
   state.jamSaid = new Set(); state.jamAhead = null;
@@ -4091,6 +4135,7 @@ function checkJams(r, along) {
 function resetNavRoute() {
   state.routePts = state.routes[state.selRoute].pts; state.stepIdx = 0; state.meSeg = 0; state.spoken = {};
   state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.meAlong = 0; state.stopSince = 0;
+  if (window.__glPrefetch) window.__glPrefetch(state.routePts);   // laluan baharu (kira semula / lebih pantas / singgah)
 }
 
 // ---- Baki masa: guna masa terkini dari semakan berkala (jika ada), jika tidak anggaran ikut jarak
