@@ -259,6 +259,28 @@ for (const file of FILES) test(`${file}: laluan dengan kemalangan dilaporkan —
   } finally { await close(); }
 });
 
+// Saluran uji sahaja (2026.12.01-e): kad laluan memberitahu jika laluan ada feri (maneuver 'ferry' dari Google).
+test('IndexUji.html: kad laluan dengan langkah feri memaparkan "Termasuk feri"; laluan tanpa feri tidak', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      const main = JSON.parse(JSON.stringify(__route));
+      const ferry = JSON.parse(JSON.stringify(__route));
+      ferry.summary = 'Jalan Feri'; ferry.durationSec = 700;
+      ferry.steps.splice(1, 0, { text: 'Naik feri', road: '', exit: '', distText: '130 m', distM: 130, lat: 3.12, lng: 101.7, maneuver: 'ferry' });
+      window.__override = { getRoute: () => [main, ferry] };
+      state.manualLoc = false; setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() }); await w(50);
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(300);
+      return [...document.querySelectorAll('.route-card')].map(c => c.innerText.replace(/\s+/g, ' '));
+    });
+    assert.strictEqual(r.length, 2, JSON.stringify(r));
+    assert.doesNotMatch(r[0], /feri/i, r[0]);
+    assert.match(r[1], /⛴️ Termasuk feri/, r[1]);
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 for (const file of FILES) test(`${file}: 👍 baharu pada laporan anda → ucapan terima kasih sekali`, async () => {
   const { page, errors, close } = await open(file);
   try {
