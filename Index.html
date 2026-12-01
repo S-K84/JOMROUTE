@@ -907,6 +907,51 @@
     window.name += FLAG;
     if (!done) location.reload();
   }
+  // ---- Simpanan jubin vektor (Cache API): peta kekal ada di kawasan yang pernah dilihat walaupun isyarat putus (peta lama simpan 7 hari).
+  // Gaya & TileJSON ('jkn'): rangkaian dahulu (3 s jika ada simpanan), simpanan bila gagal. Jubin, fon, sprite ('jkc'): simpanan dahulu (7 hari);
+  // yang luput pun dipakai bila tiada rangkaian. Ralat berstatus (404 = jubin kosong) dibawa seperti biasa dan BUKAN kegagalan rangkaian.
+  // V_FAIL kegagalan rangkaian berturut-turut, dalam talian, tanpa simpanan → peta lama (fail()). Sebarang kejayaan menetapkan semula bilangan.
+  var VC = 'jk-vtiles-v1', V_MAX = 1500, V_TTL = 7 * 864e5, V_FAIL = 12, vst = { hit: 0, net: 0, fail: 0, run: 0, puts: 0 };
+  var vcache = (function () {
+    try { return window.caches && window.isSecureContext ? caches.open(VC).catch(function () { return null; }) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); }
+  })();
+  function vbody(r, type) { return type === 'json' ? r.json() : type === 'string' ? r.text() : r.arrayBuffer(); }
+  async function vprune(c) {   // buang yang tertua (urutan simpan) bila melebihi V_MAX
+    var ks = await c.keys();
+    if (ks.length > V_MAX) await Promise.all(ks.slice(0, ks.length - Math.round(V_MAX * 0.8)).map(function (k) { return c.delete(k); }));
+  }
+  async function vfetch(params, ctl, netFirst) {
+    var url = params.url.slice(6), type = params.type, c = await vcache, hit = null;
+    try { hit = c ? await c.match(url) : null; } catch (e) { hit = null; }
+    if (hit && !netFirst && Date.now() - Number(hit.headers.get('X-JK-Time') || 0) < V_TTL) { vst.hit++; vst.run = 0; return { data: await vbody(hit, type) }; }
+    var ac = new AbortController(), timer = hit ? setTimeout(function () { ac.abort(); }, netFirst ? 3000 : 8000) : 0;
+    if (ctl && ctl.signal) ctl.signal.addEventListener('abort', function () { ac.abort(); });
+    try {
+      var r = await fetch(url, { mode: 'cors', credentials: 'omit', signal: ac.signal });
+      clearTimeout(timer);
+      if (!r.ok) { var he = new Error('HTTP ' + r.status); he.status = r.status; throw he; }
+      if (c) {
+        r.clone().blob().then(function (b) {
+          return c.put(url, new Response(b, { headers: { 'Content-Type': b.type || 'application/octet-stream', 'X-JK-Time': String(Date.now()) } }));
+        }).then(function () { if (++vst.puts % 40 === 0) return vprune(c); }).catch(function () { /* simpanan gagal: abaikan */ });
+      }
+      vst.net++; vst.run = 0;
+      return { data: await vbody(r, type) };
+    } catch (e) {
+      clearTimeout(timer);
+      if (ctl && ctl.signal && ctl.signal.aborted) throw e;   // dibatalkan oleh MapLibre: bukan kegagalan
+      if (hit && !(e.status && e.status < 500)) { vst.hit++; vst.run = 0; return { data: await vbody(hit, type) }; }
+      if (!e.status) { vst.fail++; if (++vst.run >= V_FAIL && navigator.onLine !== false) fail(); }
+      throw e;
+    }
+  }
+  window.__glStat = vst; window.__glCache = { fetch: vfetch };
+  ML.addProtocol('jkc', function (p, c) { return vfetch(p, c, false); });
+  ML.addProtocol('jkn', function (p, c) { return vfetch(p, c, true); });
+  function vreq(url, type) {
+    if (url.indexOf('https:\/\/tiles.openfreemap.org') !== 0) return { url: url };
+    return { url: (type === 'Style' || type === 'Source' ? 'jkn:\/\/' : 'jkc:\/\/') + url };
+  }
   function ll(a, b) {
     if (Array.isArray(a)) return { lat: a[0], lng: a[1] };
     return typeof a === 'object' ? { lat: a.lat, lng: a.lng } : { lat: a, lng: b };
@@ -985,7 +1030,7 @@
     Ev.call(this);
     var self = this, ml = this._ml = new ML.Map({ container: id, style: STYLE, center: [101.6869, 3.139], zoom: 12,
       attributionControl: false, dragRotate: false, pitchWithRotate: false, maxPitch: 0, touchPitch: false, fadeDuration: 0,
-      pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2), transformRequest: vreq });
     ml.touchZoomRotate.disableRotation();
     ml.addControl(new ML.AttributionControl({ compact: true }), 'top-right');
     // MapLibre memulakan kotak hak cipta compact dalam keadaan TERBUKA dan hanya menutupnya bila peta di-drag; semasa navigasi tiada drag.
@@ -2942,6 +2987,7 @@ function showSkrinInfo() {
   } catch (_) { /* abaikan */ }
   e.textContent = 'Skrin: lebar ' + window.innerWidth + ', halaman ' + de.scrollWidth + ', skala ' + (vv ? vv.scale.toFixed(2) : '?') +
     ', dpr ' + window.devicePixelRatio + ', fizikal ' + screen.width + lebar +
+    (window.__glStat ? ' · jubin vektor: simpanan ' + window.__glStat.hit + ', rangkaian ' + window.__glStat.net + ', gagal ' + window.__glStat.fail : '') +
     (store.get('jk_skrin') ? ' · terpotong/dizum terakhir: ' + store.get('jk_skrin') : '');
 }
 /** Pemilik sahaja: bila pembersihan setiap jam (`cleanup`) terakhir berjalan; amaran jika > 3 jam (pencetus mungkin berhenti / projek dalam Sampah). */
