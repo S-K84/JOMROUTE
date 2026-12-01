@@ -281,6 +281,23 @@ for (const file of FILES) test(`${file}: kad laluan dengan langkah feri memapark
   } finally { await close(); }
 });
 
+// Landskap + teks Besar (zoom 1.18): panel navigasi melebar, meter laju tidak boleh tertutup di belakangnya (rakaman pemilik 1 Dis 2026).
+for (const file of FILES) test(`${file}: landskap + teks Besar: meter laju tidak bertindih dengan panel navigasi`, async () => {
+  const { page, errors, close } = await open(file, { viewport: { width: 926, height: 428 } });
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      state.manualLoc = false; setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 5, t: Date.now() }); await w(50);
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(400);
+      document.body.classList.add('big-text'); startNav(); await w(800);
+      const b = id => document.getElementById(id).getBoundingClientRect();
+      return { panelRight: Math.round(b('panel').right), speedoLeft: Math.round(b('speedo').left) };
+    });
+    assert.ok(r.speedoLeft >= r.panelRight, JSON.stringify(r));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 for (const file of FILES) test(`${file}: 👍 baharu pada laporan anda → ucapan terima kasih sekali`, async () => {
   const { page, errors, close } = await open(file);
   try {
