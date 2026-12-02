@@ -57,7 +57,7 @@ window.google = { script: { get run() { let ok = null, bad = null; const px = ne
   if (p === 'withSuccessHandler') return f => { ok = f; return px; };
   if (p === 'withFailureHandler') return f => { bad = f; return px; };
   return (...a) => { __calls.push(p); setTimeout(() => { let r; try { r = __resp(p, a); } catch (e) { return bad && bad(e); }
-    ok && ok(r === undefined ? { ok: true } : r); }, 2); }; } }); return px; } } };
+    ok && ok(r === undefined ? { ok: true } : r); }, window.__lat || 2); }; } }); return px; } } };   // __lat: kelewatan panggilan (ms) untuk meniru Apps Script yang perlahan
 </script>`;
   return s.replace('<head>', '<head>' + stub);
 }
