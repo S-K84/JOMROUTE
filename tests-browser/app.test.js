@@ -641,6 +641,26 @@ for (const file of ['Index.html', 'IndexUji.html']) {
   });
 }
 
+// Saluran uji (2026.12.02-f): Chrome iPhone melaporkan "prompt" setiap kali app dibuka walaupun lokasi sudah dibenarkan,
+// jadi kad "Benarkan lokasi" muncul berulang. Selepas satu kedudukan GPS pernah diterima, kad tidak dipaparkan lagi.
+test('IndexUji.html: selepas kedudukan GPS pernah diterima, kad lokasi tidak muncul lagi walaupun pelayar melapor "prompt"', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { geoPerm: 'prompt' });
+  try {
+    // GPS berfungsi (tidak gagal dengan kod 1 seperti pelayar ujian tanpa kebenaran): watchPosition tidak melakukan apa-apa
+    await page.addInitScript(() => { navigator.geolocation.watchPosition = () => 1; });
+    await page.reload();
+    await page.waitForSelector('#locModal', { state: 'visible' });
+    await page.click('#locGo');
+    await page.waitForSelector('#locModal', { state: 'hidden' });
+    await page.evaluate(() => onFix({ coords: { latitude: 3.1, longitude: 101.7, accuracy: 10, speed: null, heading: null }, timestamp: Date.now() }));
+    await page.reload();
+    await page.waitForTimeout(2500);   // initGeo menunggu sehingga 2 s untuk jawapan Permissions API
+    assert.ok(!(await page.isVisible('#locModal')), 'kad lokasi muncul semula selepas GPS pernah berjaya');
+    assert.ok(await page.evaluate(() => geoReady), 'GPS tidak bermula tanpa kad');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 for (const file of ['Index.html', 'IndexUji.html']) {
   test(`${file}: lokasi disekat → kad langkah tetapan; lokasi sudah dibenarkan → tiada kad`, async () => {
     let t = await open(file, null, { geoPerm: 'denied' });

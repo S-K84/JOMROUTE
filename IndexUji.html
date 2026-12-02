@@ -3311,6 +3311,7 @@ function startGeo(low) {
 
 function onFix(p) {
   lastFixAt = Date.now();
+  if (store.get('jk_geook') !== '1') store.set('jk_geook', '1');
   if ($('locModal').style.display === 'flex') closeLocAsk();
   state.manualLoc = false;
   const c = p.coords, prev = state.me, here = { lat: c.latitude, lng: c.longitude };
@@ -3327,7 +3328,7 @@ function onFix(p) {
 }
 
 function onGeoError(err) {
-  if (err && err.code === 1) return geoFallback(); // kebenaran lokasi ditolak
+  if (err && err.code === 1) { store.del('jk_geook'); return geoFallback(); } // kebenaran lokasi ditolak: kad dipaparkan semula pada muat berikutnya
   setTimeout(() => startGeo(geoLow), 2000);        // masa tamat / tiada isyarat → cuba semula
   if (!state.me) geoFallback();
 }
@@ -3369,7 +3370,9 @@ function initGeo() {
   let done = false;
   const decide = st => {
     if (done) return; done = true;
-    if (st === 'prompt' || st === 'denied') openLocAsk(st); else go();
+    // Chrome iPhone melapor 'prompt' setiap kali app dibuka walaupun sudah dibenarkan: jika GPS pernah berjaya, terus mula tanpa kad.
+    if (st === 'prompt' && store.get('jk_geook') === '1') go();
+    else if (st === 'prompt' || st === 'denied') openLocAsk(st); else go();
   };
   setTimeout(() => decide('unknown'), 2000);  // API tidak menjawab → cara lama
   try {
