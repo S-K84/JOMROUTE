@@ -657,6 +657,23 @@ test('IndexUji.html: selepas kedudukan GPS pernah diterima, kad lokasi tidak mun
     await page.waitForTimeout(2500);   // initGeo menunggu sehingga 2 s untuk jawapan Permissions API
     assert.ok(!(await page.isVisible('#locModal')), 'kad lokasi muncul semula selepas GPS pernah berjaya');
     assert.ok(await page.evaluate(() => geoReady), 'GPS tidak bermula tanpa kad');
+    const diag = await page.evaluate(() => (typeof geoDiagText === 'function' ? geoDiagText() : 'TIADA geoDiagText'));
+    assert.match(diag, /kebenaran=prompt/, diag);
+    assert.match(diag, /bendera semasa buka=ya/, diag);
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('IndexUji.html: menekan "Benarkan lokasi" sahaja (tanpa bacaan GPS sempat tiba) sudah cukup supaya kad tidak muncul pada buka seterusnya', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { geoPerm: 'prompt' });
+  try {
+    await page.addInitScript(() => { navigator.geolocation.watchPosition = () => 1; });
+    await page.reload();
+    await page.waitForSelector('#locModal', { state: 'visible' });
+    await page.click('#locGo');
+    await page.reload();
+    await page.waitForTimeout(2500);
+    assert.ok(!(await page.isVisible('#locModal')), 'kad muncul semula walaupun pengguna sudah menekan Benarkan');
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
