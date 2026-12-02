@@ -3054,6 +3054,8 @@ function showSkrinInfo() {
     ', dpr ' + window.devicePixelRatio + ', fizikal ' + screen.width + lebar +
     (window.__glStat ? ' · jubin vektor: simpanan ' + window.__glStat.hit + ', rangkaian ' + window.__glStat.net + ', gagal ' + window.__glStat.fail + ', dimuat awal ' + window.__glStat.pre : '') +
     ' · ' + geoDiagText() +
+    ' · kira semula: ' + ((window.__rr || []).map(e => clockL(e.t) + ' ' + e.why + ' off=' + e.off + 'm/' + e.lim + 'm acc=' + e.acc + ' ' + e.kmh + 'km/j tunggu=' + e.wait +
+      ' jawab=' + (e.ms == null ? '?' : (e.ms / 1000).toFixed(1) + 's')).join(' | ') || 'tiada') +
     (store.get('jk_skrin') ? ' · terpotong/dizum terakhir: ' + store.get('jk_skrin') : '');
 }
 /** Pemilik sahaja: bila pembersihan setiap jam (`cleanup`) terakhir berjalan; amaran jika > 3 jam (pencetus mungkin berhenti / projek dalam Sampah). */
@@ -4112,16 +4114,24 @@ function onNavTick() {
   const sa = r.pts[loc.seg], sb = r.pts[Math.min(loc.seg + 1, r.pts.length - 1)];
   const segH = sa && sb && (sa.lat !== sb.lat || sa.lng !== sb.lng) ? bearing(sa, sb) : null;
   const opposite = (me.speed || 0) > 5 && state.heading != null && segH != null && Math.abs(angDiff(segH, state.heading)) > 120;
-  state.backCount = state.maxAlong - loc.along > 80 && opposite ? (state.backCount || 0) + 1 : 0;
+  // Laluan baharu boleh bermula DI BELAKANG kereta (Google tak tahu arah kereta; maxAlong baru 0), jadi bergerak bertentangan
+  // + sudah > 25 m dari garisan pun dikira salah arah (dahulu ~21 s sebelum kiraan semula: 2 Dis 2026).
+  state.backCount = (state.maxAlong - loc.along > 80 || loc.off > 25) && opposite ? (state.backCount || 0) + 1 : 0;
   const wrongWay = state.backCount >= 2;
-  if ((state.offCount >= 2 || wrongWay) && Date.now() - state.lastReroute > 20000) {
+  const wantRr = state.offCount >= 2 || wrongWay;
+  if (wantRr && Date.now() - state.lastReroute <= 10000) state.rrWait = (state.rrWait || 0) + 1;   // diagnostik: bacaan yang ditahan jeda
+  if (wantRr && Date.now() - state.lastReroute > 10000) {   // kiraan semula ~2 s; jeda 10 s (dahulu 20 s)
     state.lastReroute = Date.now();
     if (offline) {
       toast('📵 Anda di luar laluan. Kembali ke garisan biru — laluan baharu dikira bila ada liputan.');
     } else {
       toast('🔄 Mengira semula laluan ke ' + (state.dest.title || 'destinasi') + '…');
       speak(VOICE[voiceLang].reroute, 'reroute');
-      planRoute(state.dest, true);
+      // Diagnostik pemilik (baris "Skrin:" di ☰): kenapa kiraan semula lambat (2 Dis 2026: 2 rakaman, punca kedua belum jelas)
+      const ev = { t: Date.now(), why: wrongWay ? 'salah-arah' : 'keluar', off: Math.round(loc.off), lim: Math.round(offLimit),
+        acc: Math.round(me.acc || 0), kmh: Math.round(me.speed || 0), wait: state.rrWait || 0 };
+      state.rrWait = 0; window.__rr = (window.__rr || []).concat(ev).slice(-3);
+      planRoute(state.dest, true).then(() => { ev.ms = Date.now() - ev.t; });
       return;
     }
   }
