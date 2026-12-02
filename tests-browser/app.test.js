@@ -1697,18 +1697,25 @@ async function rerouteAfterFixes(file, behind, fixes) {
         await new Promise(r => setTimeout(r, 5));
         if (first === null && __calls.filter(c => c === 'getRoute').length > before) first = i;
       }
-      return { first };
+      state.isOwner = true; renderDrawer(); const e = $('skrinInfo');
+      return { first, info: e ? e.textContent : '' };
     }, [behind, fixes]);
     assert.deepStrictEqual(errors, []);
-    return r.first;
+    return r;
   } finally { await close(); }
 }
 for (const file of ['IndexUji.html']) {
   test(`${file}: laluan baharu di BELAKANG kereta → kira semula dalam <= 12 s (dahulu ~21 s)`, async () => {
-    const first = await rerouteAfterFixes(file, true, 12);
+    const { first } = await rerouteAfterFixes(file, true, 12);
     assert.ok(first !== null && first <= 12, 'kiraan semula pertama pada bacaan ke-' + first);
   });
+  test(`${file}: baris "Skrin:" pemilik mencatat kiraan semula (sebab, jarak dari garisan, tunggu, masa jawab)`, async () => {
+    const { info } = await rerouteAfterFixes(file, true, 14);
+    assert.match(info, /kira semula: [\d:]+ \S+ salah-arah off=\d+m\/\d+m acc=\d+ 14km\/j tunggu=\d+ jawab=\d+\.\ds/);
+  });
   test(`${file}: memandu MENGIKUT laluan → tiada kiraan semula palsu`, async () => {
-    assert.strictEqual(await rerouteAfterFixes(file, false, 30), null);
+    const { first, info } = await rerouteAfterFixes(file, false, 30);
+    assert.strictEqual(first, null);
+    assert.match(info, /kira semula: tiada/);
   });
 }
