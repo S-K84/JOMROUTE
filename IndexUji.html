@@ -4151,6 +4151,8 @@ function remainingSec(r) {
 // Satu soalan pada satu masa. Butang besar, hilang sendiri (tiada jawapan = tiada tindakan).
 let askTimer = null;
 const askBusy = () => $('askCard').style.display === 'block' || $('arriveCard').style.display === 'block';
+// Paparkan kad di atas lembaran; jika lembaran tinggi (+ teks Besar / landskap) hingga kad terpotong di atas, kad menimpa lembaran.
+function fitCard(c) { c.style.bottom = ''; c.style.display = 'block'; if (c.getBoundingClientRect().top < 0) c.style.bottom = '14px'; }
 function showAsk(o) {
   clearTimeout(askTimer);
   $('askIcon').textContent = o.icon; $('askText').textContent = o.text; $('askSub').textContent = o.sub || '';
@@ -4159,7 +4161,7 @@ function showAsk(o) {
   $('askYes').onclick = done(o.onYes); $('askNo').onclick = done(o.onNo);
   const bar = $('askBar');
   bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
-  $('askCard').style.display = 'block';
+  fitCard($('askCard'));
   void bar.offsetWidth;                                     // mula semula animasi bar masa
   bar.style.transition = `transform ${o.ms}ms linear`; bar.style.transform = 'scaleX(0)';
   askTimer = setTimeout(done(o.onTimeout), o.ms);
@@ -4543,7 +4545,7 @@ function arrive() {
   clearTimeout(toastTimer); $('toast').style.display = 'none';
   $('arriveText').textContent = d.title || 'Destinasi';
   $('arriveChild').style.display = S.childReminder ? 'block' : 'none';
-  $('arriveCard').style.display = 'block';
+  fitCard($('arriveCard'));
   clearTimeout(state.arriveTimer);
   state.arriveTimer = setTimeout(() => { $('arriveCard').style.display = 'none'; }, 60000);
 }
@@ -4577,7 +4579,7 @@ function checkResume() {
   if (!a || !a.dest || Date.now() - a.t > 3 * 3600000) { store.del('jk_active'); return; }
   if (document.body.dataset.mode !== 'idle') return;
   $('resumeText').textContent = `Masih memandu ke ${a.dest.title || 'destinasi'}?`;
-  $('resumeCard').style.display = 'block';
+  fitCard($('resumeCard'));
 }
 $('resumeNo').onclick = () => { store.del('jk_active'); $('resumeCard').style.display = 'none'; };
 $('resumeYes').onclick = () => {

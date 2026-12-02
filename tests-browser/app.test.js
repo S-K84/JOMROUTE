@@ -281,6 +281,48 @@ for (const file of FILES) test(`${file}: kad laluan dengan langkah feri memapark
   } finally { await close(); }
 });
 
+// Kad soalan ("Ke tempat kerja?") terpotong di atas bila lembaran "Mahu ke mana?" tinggi (8 tempat Terkini) + teks Besar (rakaman pemilik 2 Dis 2026).
+for (const file of FILES) test(`${file}: kad soalan tidak terpotong di atas skrin (teks Besar, banyak tempat Terkini)`, async () => {
+  const { page, errors, close } = await open(file, { viewport: { width: 428, height: 747 } });
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      document.body.classList.add('big-text');
+      savePlaces({ home: null, work: null, favs: [], recent: Array.from({ length: 8 }, (_, i) => ({ title: 'Tempat ' + i, sub: 'Alamat tempat ' + i, lat: 3 + i / 100, lng: 101.7 })) });
+      await w(300);
+      showAsk({ icon: '💼', text: 'Ke tempat kerja?', sub: 'Start navigation on the recommended route', yes: 'Mula', no: 'Tidak', ms: 600000 });
+      await w(300);
+      const c = document.getElementById('askCard').getBoundingClientRect();
+      return { top: Math.round(c.top), bottom: Math.round(c.bottom), vh: innerHeight };
+    });
+    assert.ok(r.top >= 0 && r.bottom <= r.vh, JSON.stringify(r));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+// Kad "Masih memandu ke…?" & "Anda telah tiba" juga tidak boleh terpotong di atas dalam landskap (lembaran tinggi di mod idle).
+for (const file of FILES) test(`${file}: landskap: kad soalan, "Masih memandu" & "Tiba" tidak terpotong di atas skrin`, async () => {
+  const { page, errors, close } = await open(file, { viewport: { width: 844, height: 360 } });
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      savePlaces({ home: null, work: null, favs: [], recent: Array.from({ length: 8 }, (_, i) => ({ title: 'Tempat ' + i, sub: 'Alamat ' + i, lat: 3 + i / 100, lng: 101.7 })) });
+      await w(300);
+      const rect = id => { const b = document.getElementById(id).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
+      const out = { vh: innerHeight };
+      showAsk({ icon: '💼', text: 'Ke tempat kerja?', sub: 'Start navigation on the recommended route', yes: 'Mula', no: 'Tidak', ms: 600000 }); await w(200);
+      out.ask = rect('askCard'); hideAsk();
+      store.set('jk_active', JSON.stringify({ dest: { title: 'Ujian', lat: 3.2, lng: 101.7 }, t: Date.now() })); checkResume(); await w(200);
+      out.resume = rect('resumeCard'); document.getElementById('resumeCard').style.display = 'none';
+      state.dest = { title: 'Ujian', lat: 3.2, lng: 101.7 }; arrive(); await w(200);
+      out.arrive = rect('arriveCard');
+      return out;
+    });
+    for (const k of ['ask', 'resume', 'arrive']) assert.ok(r[k].top >= 0 && r[k].bottom <= r.vh, k + ' ' + JSON.stringify(r));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 // Landskap + teks Besar (zoom 1.18): panel navigasi melebar, meter laju tidak boleh tertutup di belakangnya (rakaman pemilik 1 Dis 2026).
 for (const file of FILES) test(`${file}: landskap + teks Besar: meter laju tidak bertindih dengan panel navigasi`, async () => {
   const { page, errors, close } = await open(file, { viewport: { width: 926, height: 428 } });
