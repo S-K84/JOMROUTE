@@ -1350,7 +1350,7 @@ const SUBTYPES = {
 // Storan tempatan dengan sandaran memori. iPhone sering menyekat/membuang localStorage dalam iframe Apps Script,
 // jadi data penting juga disegerak ke server (lihat "Segerak data pengguna").
 const memStore = {};
-const SYNC_KEYS = ['jk_name', 'jk_settings', 'jk_places', 'jk_voice', 'jk_sound', 'jk_hidden', 'jk_tol', 'jk_headup'];
+const SYNC_KEYS = ['jk_name', 'jk_settings', 'jk_places', 'jk_voice', 'jk_sound', 'jk_hidden', 'jk_tol', 'jk_headup', 'jk_geook'];
 const store = {
   get(k) {
     try { const v = localStorage.getItem(k); if (v != null) return v; } catch (e) { /* disekat */ }
@@ -3379,10 +3379,17 @@ function initGeo() {
   let done = false;
   const decide = st => {
     if (done) return; done = true;
-    window.__geoDiag = { st: st, flag: store.get('jk_geook') === '1' ? 'ya' : 'tiada' };   // untuk baris diagnostik pemilik
     // Chrome iPhone melapor 'prompt' setiap kali app dibuka walaupun sudah dibenarkan: jika GPS pernah berjaya, terus mula tanpa kad.
-    if (st === 'prompt' && store.get('jk_geook') === '1') go();
-    else if (st === 'prompt' || st === 'denied') openLocAsk(st); else go();
+    const choose = () => {
+      window.__geoDiag = { st: st, flag: store.get('jk_geook') === '1' ? 'ya' : 'tiada' };
+      if (st === 'prompt' && store.get('jk_geook') === '1') go();
+      else if (st === 'prompt' || st === 'denied') openLocAsk(st); else go();
+    };
+    // Tiada bendera tempatan (iPhone membuang storan): tunggu tetapan server dimuat (maks ±2.5 s) sebelum memaparkan kad
+    if (st === 'prompt' && store.get('jk_geook') !== '1' && !prefsReady) {
+      const t0 = Date.now();
+      (function wait() { if (prefsReady || Date.now() - t0 > 2500) choose(); else setTimeout(wait, 150); })();
+    } else choose();
   };
   setTimeout(() => decide('unknown'), 2000);  // API tidak menjawab → cara lama
   try {
@@ -5766,6 +5773,7 @@ function buildPrefs() {
   const p = places();
   return { t: Date.now(), name: userName || '', settings: S, voice: voiceLang, sound: soundOn, hidden: hidden,
     tol: store.get('jk_tol') === '1', headup: state.headingUp,
+    geoOk: store.get('jk_geook') === '1',
     places: S.syncPlaces ? { home: p.home, work: p.work, favs: p.favs || [], recent: (p.recent || []).slice(0, 8) } : null };
 }
 function schedulePrefsSave() {
@@ -5785,6 +5793,7 @@ function applyPrefs(p) {
   applyingPrefs = true;
   try {
     if (p.name) { userName = p.name; store.set('jk_name', userName); }
+    if (p.geoOk === true && store.get('jk_geook') !== '1') store.set('jk_geook', '1');   // storan telefon kosong: pulihkan daripada server
     // Hanya kunci tetapan yang dikenali digabung (data server tidak dipercayai bulat-bulat)
     const incoming = p.settings || {};
     Object.keys(SETTINGS_DEFAULT).forEach(k => { if (Object.prototype.hasOwnProperty.call(incoming, k)) S[k] = incoming[k]; });

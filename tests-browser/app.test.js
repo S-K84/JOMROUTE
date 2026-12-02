@@ -664,6 +664,25 @@ test('IndexUji.html: selepas kedudukan GPS pernah diterima, kad lokasi tidak mun
   } finally { await close(); }
 });
 
+// Bukti telefon (2 Dis 2026 17:03): "bendera semasa buka=tiada" pada buka kedua walaupun storan boleh ditulis, jadi storan tempatan
+// tidak kekal antara buka. Bendera dipulihkan daripada server (tetapan) sebelum kad lokasi diputuskan.
+test('IndexUji.html: storan tempatan kosong tetapi server mencatat lokasi pernah dibenarkan (geoOk): kad lokasi tidak muncul', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { geoPerm: 'prompt' });
+  try {
+    await page.addInitScript(() => {
+      navigator.geolocation.watchPosition = () => 1;
+      window.__override = { loadPrefs: () => ({ t: 5, name: 'Ali', settings: {}, geoOk: true }) };
+    });
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.waitForTimeout(3500);
+    assert.ok(!(await page.isVisible('#locModal')), 'kad lokasi muncul walaupun server mencatat lokasi pernah dibenarkan');
+    assert.ok(await page.evaluate(() => geoReady), 'GPS tidak bermula');
+    assert.strictEqual(await page.evaluate(() => store.get('jk_geook')), '1');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('IndexUji.html: menekan "Benarkan lokasi" sahaja (tanpa bacaan GPS sempat tiba) sudah cukup supaya kad tidak muncul pada buka seterusnya', async () => {
   const { page, errors, close } = await open('IndexUji.html', null, { geoPerm: 'prompt' });
   try {
