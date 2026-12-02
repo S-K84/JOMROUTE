@@ -683,6 +683,25 @@ test('IndexUji.html: storan tempatan kosong tetapi server mencatat lokasi pernah
   } finally { await close(); }
 });
 
+// Bukti telefon (2 Dis 2026 17:29, -h): kad masih muncul. getSession + loadPrefs ialah dua panggilan Apps Script berturutan (beberapa saat),
+// jadi tempoh tunggu tetapan mesti melebihi kelewatan sebenar (dahulu 2.5 s, tamat sebelum tetapan sampai).
+test('IndexUji.html: panggilan server perlahan (2 x 2 s): kad lokasi masih tidak muncul bila server mencatat lokasi pernah dibenarkan', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { geoPerm: 'prompt' });
+  try {
+    await page.addInitScript(() => {
+      window.__lat = 2000;
+      navigator.geolocation.watchPosition = () => 1;
+      window.__override = { loadPrefs: () => ({ t: 5, name: 'Ali', settings: {}, geoOk: true }) };
+    });
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.waitForTimeout(7000);
+    assert.ok(!(await page.isVisible('#locModal')), 'kad lokasi muncul walaupun server mencatat lokasi pernah dibenarkan (server perlahan)');
+    assert.ok(await page.evaluate(() => geoReady), 'GPS tidak bermula');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('IndexUji.html: menekan "Benarkan lokasi" sahaja (tanpa bacaan GPS sempat tiba) sudah cukup supaya kad tidak muncul pada buka seterusnya', async () => {
   const { page, errors, close } = await open('IndexUji.html', null, { geoPerm: 'prompt' });
   try {

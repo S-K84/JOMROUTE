@@ -3036,7 +3036,7 @@ function geoDiagText() {
   const d = window.__geoDiag;
   let storan = 'ok';
   try { localStorage.setItem('jk_t', '1'); localStorage.removeItem('jk_t'); } catch (e) { storan = 'disekat'; }
-  return 'lokasi: ' + (d ? 'kebenaran=' + d.st + ', bendera semasa buka=' + d.flag : 'belum diputuskan') +
+  return 'lokasi: ' + (d ? 'kebenaran=' + d.st + ', bendera semasa buka=' + d.flag + ', tunggu=' + d.wait + 'ms, tetapan server dimuat=' + d.prefs : 'belum diputuskan') +
     ', bendera kini=' + (store.get('jk_geook') === '1' ? 'ya' : 'tiada') + ', storan=' + storan;
 }
 function showSkrinInfo() {
@@ -3380,15 +3380,16 @@ function initGeo() {
   const decide = st => {
     if (done) return; done = true;
     // Chrome iPhone melapor 'prompt' setiap kali app dibuka walaupun sudah dibenarkan: jika GPS pernah berjaya, terus mula tanpa kad.
+    const t0 = Date.now();
     const choose = () => {
-      window.__geoDiag = { st: st, flag: store.get('jk_geook') === '1' ? 'ya' : 'tiada' };
+      window.__geoDiag = { st: st, flag: store.get('jk_geook') === '1' ? 'ya' : 'tiada', wait: Date.now() - t0, prefs: prefsReady ? 'ya' : 'tiada' };
       if (st === 'prompt' && store.get('jk_geook') === '1') go();
       else if (st === 'prompt' || st === 'denied') openLocAsk(st); else go();
     };
-    // Tiada bendera tempatan (iPhone membuang storan): tunggu tetapan server dimuat (maks ±2.5 s) sebelum memaparkan kad
+    // Tiada bendera tempatan (iPhone membuang storan): tunggu tetapan server dimuat (maks 8 s) sebelum memaparkan kad
+    // getSession + loadPrefs ialah dua panggilan Apps Script berturutan (beberapa saat; diukur ±10 s sehingga peta), jadi tunggu sehingga 8 s
     if (st === 'prompt' && store.get('jk_geook') !== '1' && !prefsReady) {
-      const t0 = Date.now();
-      (function wait() { if (prefsReady || Date.now() - t0 > 2500) choose(); else setTimeout(wait, 150); })();
+      (function wait() { if (prefsReady || Date.now() - t0 > 8000) choose(); else setTimeout(wait, 150); })();
     } else choose();
   };
   setTimeout(() => decide('unknown'), 2000);  // API tidak menjawab → cara lama
@@ -3409,7 +3410,7 @@ function openLocAsk(st) {
   $('locModal').style.display = 'flex';
 }
 function closeLocAsk() { $('locModal').style.display = 'none'; }
-$('locGo').onclick = () => { closeLocAsk(); store.set('jk_geook', '1'); geoReady = true; startGeo(false); };   // sudah melihat penerangan: jangan paparkan lagi (ditolak → bendera dipadam)
+$('locGo').onclick = () => { closeLocAsk(); store.set('jk_geook', '1'); schedulePrefsSave(true); geoReady = true; startGeo(false); };   // sudah melihat penerangan: jangan paparkan lagi (ditolak → bendera dipadam)
 $('locManual').onclick = () => { closeLocAsk(); geoFallback(); };
 
 function geoFallback() {
@@ -5776,7 +5777,7 @@ function buildPrefs() {
     geoOk: store.get('jk_geook') === '1',
     places: S.syncPlaces ? { home: p.home, work: p.work, favs: p.favs || [], recent: (p.recent || []).slice(0, 8) } : null };
 }
-function schedulePrefsSave() {
+function schedulePrefsSave(segera) {
   if (applyingPrefs || !prefsReady || !token) return;
   clearTimeout(prefsTimer);
   prefsTimer = setTimeout(() => {
@@ -5784,7 +5785,7 @@ function schedulePrefsSave() {
     try { localStorage.setItem('jk_prefs_t', String(data.t)); } catch (e) {}
     memStore.jk_prefs_t = String(data.t);
     call('savePrefs', token, JSON.stringify(data)).catch(() => {});
-  }, 2500);
+  }, segera ? 0 : 2500);
 }
 /** Pulihkan data dari server jika lebih baharu daripada data dalam telefon (cth. iPhone yang membuang storan). */
 function applyPrefs(p) {
