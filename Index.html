@@ -4159,7 +4159,8 @@ function showAsk(o) {
   $('askYes').onclick = done(o.onYes); $('askNo').onclick = done(o.onNo);
   const bar = $('askBar');
   bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
-  $('askCard').style.display = 'block';
+  const card = $('askCard'); card.style.bottom = ''; card.style.display = 'block';
+  if (card.getBoundingClientRect().top < 0) card.style.bottom = '14px';   // lembaran tinggi + teks Besar: kad menimpa lembaran, bukan terpotong di atas
   void bar.offsetWidth;                                     // mula semula animasi bar masa
   bar.style.transition = `transform ${o.ms}ms linear`; bar.style.transform = 'scaleX(0)';
   askTimer = setTimeout(done(o.onTimeout), o.ms);

@@ -281,6 +281,25 @@ for (const file of FILES) test(`${file}: kad laluan dengan langkah feri memapark
   } finally { await close(); }
 });
 
+// Kad soalan ("Ke tempat kerja?") terpotong di atas bila lembaran "Mahu ke mana?" tinggi (8 tempat Terkini) + teks Besar (rakaman pemilik 2 Dis 2026).
+for (const file of FILES) test(`${file}: kad soalan tidak terpotong di atas skrin (teks Besar, banyak tempat Terkini)`, async () => {
+  const { page, errors, close } = await open(file, { viewport: { width: 428, height: 747 } });
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      document.body.classList.add('big-text');
+      savePlaces({ home: null, work: null, favs: [], recent: Array.from({ length: 8 }, (_, i) => ({ title: 'Tempat ' + i, sub: 'Alamat tempat ' + i, lat: 3 + i / 100, lng: 101.7 })) });
+      await w(300);
+      showAsk({ icon: '💼', text: 'Ke tempat kerja?', sub: 'Start navigation on the recommended route', yes: 'Mula', no: 'Tidak', ms: 600000 });
+      await w(300);
+      const c = document.getElementById('askCard').getBoundingClientRect();
+      return { top: Math.round(c.top), bottom: Math.round(c.bottom), vh: innerHeight };
+    });
+    assert.ok(r.top >= 0 && r.bottom <= r.vh, JSON.stringify(r));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 // Landskap + teks Besar (zoom 1.18): panel navigasi melebar, meter laju tidak boleh tertutup di belakangnya (rakaman pemilik 1 Dis 2026).
 for (const file of FILES) test(`${file}: landskap + teks Besar: meter laju tidak bertindih dengan panel navigasi`, async () => {
   const { page, errors, close } = await open(file, { viewport: { width: 926, height: 428 } });
