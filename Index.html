@@ -288,6 +288,7 @@
     body[data-mode="route"] #panel, body[data-mode="nav"] #panel { display:block; }
     .route-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; }
     .route-head h3 { margin:0; font-size:19px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .route-list { max-height:38vh; overflow-y:auto; }
     .route-card { width:100%; text-align:left; padding:12px 14px; border-radius:14px; margin:8px 0; border:2px solid var(--line); }
     .route-card.sel { border-color:var(--accent); }
     .route-card .top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
@@ -377,6 +378,10 @@
       body[data-mode="idle"] #home { right:auto; width:min(420px, 50vw); border-radius:0 18px 0 0;
         padding:6px 12px calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
       body[data-mode="idle"] #recentList { max-height:16vh; }
+      /* Panel pilihan laluan: separuh lebar juga; boleh digulung jika lebih tinggi daripada skrin */
+      body[data-mode="route"] .route-list { max-height:20vh; }
+      body[data-mode="route"] #panel { right:auto; width:min(420px, 50vw); border-radius:0 18px 0 0; max-height:calc(100% - 8px); overflow-y:auto;
+        padding:6px 12px calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
       body[data-mode="idle"] .floor { left:calc(min(420px, 50vw) + 14px); right:calc(14px + env(safe-area-inset-right)); bottom:12px; }
       body.big-text[data-mode="idle"] .floor { left:calc(min(420px, 50vw) * 1.18 + 14px); }
       body.big-text[data-mode="nav"] .floor { left:calc(min(420px, 50vw) * 1.18 + 14px); }
@@ -3639,7 +3644,10 @@ async function planRoute(dest, silent) {
     } else {
       renderRouteChoices();
       if (canRotate) { cancelAnimationFrame(bearAnim); map.setBearing(0); }
-      map.fitBounds(state.routeLayers[0].getBounds(), { paddingTopLeft: [40, 60], paddingBottomRight: [40, $('panel').offsetHeight + 30] });
+      const side = matchMedia('(orientation: landscape) and (max-height: 520px)').matches;   // landskap: panel di kiri, laluan dipadankan ke kanan
+      map.fitBounds(state.routeLayers[0].getBounds(), side
+        ? { paddingTopLeft: [Math.ceil($('panel').getBoundingClientRect().right) + 24, 60], paddingBottomRight: [40, 30] }
+        : { paddingTopLeft: [40, 60], paddingBottomRight: [40, $('panel').offsetHeight + 30] });
     }
   } catch (e) {
     if (req !== state.routeReq) return;
@@ -3863,7 +3871,7 @@ function renderRouteChoices() {
       <button class="round" onclick="cancelRoute()" aria-label="Tutup">${ICON.x}</button></div>
     <div class="seg2 travel-seg" role="group" aria-label="Mod perjalanan" style="margin:2px 0 4px">${travel}</div>
     ${tnote ? `<div class="pop-muted" style="margin:2px 4px 4px">${tnote}</div>` : ''}
-    <div style="max-height:38vh; overflow-y:auto">${cards}</div>
+    <div class="route-list">${cards}</div>
     <div class="route-foot">
       <button class="round" onclick="favDest(this)" aria-label="Kegemaran" style="color:${isFav ? '#ffb300' : 'inherit'}">${ICON.star}</button>
       <button class="round" onclick="shareDest()" aria-label="Kongsi ke WhatsApp">${ICON.share}</button>
