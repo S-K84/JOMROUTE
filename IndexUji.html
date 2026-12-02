@@ -4112,9 +4112,11 @@ function onNavTick() {
   const sa = r.pts[loc.seg], sb = r.pts[Math.min(loc.seg + 1, r.pts.length - 1)];
   const segH = sa && sb && (sa.lat !== sb.lat || sa.lng !== sb.lng) ? bearing(sa, sb) : null;
   const opposite = (me.speed || 0) > 5 && state.heading != null && segH != null && Math.abs(angDiff(segH, state.heading)) > 120;
-  state.backCount = state.maxAlong - loc.along > 80 && opposite ? (state.backCount || 0) + 1 : 0;
+  // Laluan baharu boleh bermula DI BELAKANG kereta (Google tak tahu arah kereta; maxAlong baru 0), jadi bergerak bertentangan
+  // + sudah > 25 m dari garisan pun dikira salah arah (dahulu ~21 s sebelum kiraan semula: 2 Dis 2026).
+  state.backCount = (state.maxAlong - loc.along > 80 || loc.off > 25) && opposite ? (state.backCount || 0) + 1 : 0;
   const wrongWay = state.backCount >= 2;
-  if ((state.offCount >= 2 || wrongWay) && Date.now() - state.lastReroute > 20000) {
+  if ((state.offCount >= 2 || wrongWay) && Date.now() - state.lastReroute > 10000) {   // kiraan semula ~2 s; jeda 10 s (dahulu 20 s)
     state.lastReroute = Date.now();
     if (offline) {
       toast('📵 Anda di luar laluan. Kembali ke garisan biru — laluan baharu dikira bila ada liputan.');
