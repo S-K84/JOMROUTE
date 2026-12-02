@@ -3031,6 +3031,14 @@ function noteSkrin() {
   if (store.get('jk_skrin') !== v) store.set('jk_skrin', v);
 }
 /** Saluran uji, pemilik sahaja: ukuran skrin untuk menyiasat halaman terpotong di kanan (Android). */
+/** Diagnostik pemilik: apa yang dilapor pelayar semasa app dibuka, dan sama ada bendera 'GPS pernah berjaya' wujud (kad lokasi berulang). */
+function geoDiagText() {
+  const d = window.__geoDiag;
+  let storan = 'ok';
+  try { localStorage.setItem('jk_t', '1'); localStorage.removeItem('jk_t'); } catch (e) { storan = 'disekat'; }
+  return 'lokasi: ' + (d ? 'kebenaran=' + d.st + ', bendera semasa buka=' + d.flag : 'belum diputuskan') +
+    ', bendera kini=' + (store.get('jk_geook') === '1' ? 'ya' : 'tiada') + ', storan=' + storan;
+}
 function showSkrinInfo() {
   const e = $('skrinInfo');
   if (!e) return;
@@ -3045,6 +3053,7 @@ function showSkrinInfo() {
   e.textContent = 'Skrin: lebar ' + window.innerWidth + ', halaman ' + de.scrollWidth + ', skala ' + (vv ? vv.scale.toFixed(2) : '?') +
     ', dpr ' + window.devicePixelRatio + ', fizikal ' + screen.width + lebar +
     (window.__glStat ? ' · jubin vektor: simpanan ' + window.__glStat.hit + ', rangkaian ' + window.__glStat.net + ', gagal ' + window.__glStat.fail + ', dimuat awal ' + window.__glStat.pre : '') +
+    ' · ' + geoDiagText() +
     (store.get('jk_skrin') ? ' · terpotong/dizum terakhir: ' + store.get('jk_skrin') : '');
 }
 /** Pemilik sahaja: bila pembersihan setiap jam (`cleanup`) terakhir berjalan; amaran jika > 3 jam (pencetus mungkin berhenti / projek dalam Sampah). */
@@ -3370,6 +3379,7 @@ function initGeo() {
   let done = false;
   const decide = st => {
     if (done) return; done = true;
+    window.__geoDiag = { st: st, flag: store.get('jk_geook') === '1' ? 'ya' : 'tiada' };   // untuk baris diagnostik pemilik
     // Chrome iPhone melapor 'prompt' setiap kali app dibuka walaupun sudah dibenarkan: jika GPS pernah berjaya, terus mula tanpa kad.
     if (st === 'prompt' && store.get('jk_geook') === '1') go();
     else if (st === 'prompt' || st === 'denied') openLocAsk(st); else go();
@@ -3392,7 +3402,7 @@ function openLocAsk(st) {
   $('locModal').style.display = 'flex';
 }
 function closeLocAsk() { $('locModal').style.display = 'none'; }
-$('locGo').onclick = () => { closeLocAsk(); geoReady = true; startGeo(false); };
+$('locGo').onclick = () => { closeLocAsk(); store.set('jk_geook', '1'); geoReady = true; startGeo(false); };   // sudah melihat penerangan: jangan paparkan lagi (ditolak → bendera dipadam)
 $('locManual').onclick = () => { closeLocAsk(); geoFallback(); };
 
 function geoFallback() {
