@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.02-g';
+const APP_VERSION = '2026.12.02-h';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1114,7 +1114,8 @@ function cleanPrefs_(p) {
       favs: (Array.isArray(pl.favs) ? pl.favs : []).slice(0, 10).map(cleanPlace_).filter(Boolean),
       recent: (Array.isArray(pl.recent) ? pl.recent : []).slice(0, 8).map(cleanPlace_).filter(Boolean) } : null,
     voice: p.voice === 'en' ? 'en' : 'ms',
-    sound: p.sound !== false, hidden: p.hidden === true, tol: p.tol === true, headup: p.headup !== false
+    sound: p.sound !== false, hidden: p.hidden === true, tol: p.tol === true, headup: p.headup !== false,
+    geoOk: p.geoOk === true   // lokasi pernah dibenarkan: kad penerangan tidak dipaparkan lagi walaupun iPhone membuang storan
   };
 }
 
