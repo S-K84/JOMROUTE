@@ -373,6 +373,12 @@
       body[data-mode="nav"] .leaflet-top.leaflet-right, body[data-mode="nav"] .maplibregl-ctrl-top-right { top:calc(env(safe-area-inset-top) + 6px); right:72px; }
       body[data-mode="nav"] .floor { left:calc(min(420px, 50vw) + 14px); right:calc(14px + env(safe-area-inset-right)); bottom:12px; }
       body[data-mode="nav"] #street { display:none; }
+      /* Lembaran utama (idle): separuh lebar seperti panel navigasi supaya peta kelihatan; senarai Terkini dipendekkan */
+      body[data-mode="idle"] #home { right:auto; width:min(420px, 50vw); border-radius:0 18px 0 0;
+        padding:6px 12px calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+      body[data-mode="idle"] #recentList { max-height:16vh; }
+      body[data-mode="idle"] .floor { left:calc(min(420px, 50vw) + 14px); right:calc(14px + env(safe-area-inset-right)); bottom:12px; }
+      body.big-text[data-mode="idle"] .floor { left:calc(min(420px, 50vw) * 1.18 + 14px); }
       body.big-text[data-mode="nav"] .floor { left:calc(min(420px, 50vw) * 1.18 + 14px); }
       body[data-mode="nav"] #askCard { left:auto; right:80px; width:min(400px, 45vw); bottom:12px; }
     }
