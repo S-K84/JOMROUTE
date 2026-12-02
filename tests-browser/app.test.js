@@ -342,6 +342,27 @@ for (const file of FILES) test(`${file}: landskap: lembaran utama tidak memenuhi
   } finally { await close(); }
 });
 
+// Panel pilihan laluan dalam landskap: separuh lebar dan laluan dipadankan ke sebelah kanan panel (rakaman pemilik 2 Dis 2026: laluan tidak kelihatan).
+for (const file of FILES) test(`${file}: landskap: panel pilihan laluan separuh lebar dan peta dipadankan ke sebelah kanan panel`, async () => {
+  const { page, errors, close } = await open(file, { viewport: { width: 844, height: 360 } });
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      document.body.classList.add('big-text');
+      state.manualLoc = false; setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() }); await w(50);
+      const fits = []; const orig = map.fitBounds.bind(map); map.fitBounds = (bd, op) => { fits.push(op); return orig(bd, op); };
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(600);
+      const p = document.getElementById('panel').getBoundingClientRect(), last = fits[fits.length - 1] || {}, go = document.querySelector('#panel .route-foot .btn-accent').getBoundingClientRect();
+      return { goTop: Math.round(go.top), goBottom: Math.round(go.bottom), vh: innerHeight, mode: document.body.dataset.mode, panelTop: Math.round(p.top), panelWidth: Math.round(p.width), panelRight: Math.round(p.right), vw: innerWidth, padLeft: (last.paddingTopLeft || [])[0] };
+    });
+    assert.strictEqual(r.mode, 'route', JSON.stringify(r));
+    assert.ok(r.panelTop >= 0 && r.panelWidth <= r.vw * 0.6, 'panel terlalu besar: ' + JSON.stringify(r));
+    assert.ok(r.goTop >= 0 && r.goBottom <= r.vh, 'butang Mula terpotong: ' + JSON.stringify(r));
+    assert.ok(r.padLeft >= r.panelRight, 'padanan peta tidak beri ruang di kanan panel: ' + JSON.stringify(r));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 // Landskap + teks Besar (zoom 1.18): panel navigasi melebar, meter laju tidak boleh tertutup di belakangnya (rakaman pemilik 1 Dis 2026).
 for (const file of FILES) test(`${file}: landskap + teks Besar: meter laju tidak bertindih dengan panel navigasi`, async () => {
   const { page, errors, close } = await open(file, { viewport: { width: 926, height: 428 } });
