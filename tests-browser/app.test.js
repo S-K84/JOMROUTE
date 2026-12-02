@@ -323,6 +323,25 @@ for (const file of FILES) test(`${file}: landskap: kad soalan, "Masih memandu" &
   } finally { await close(); }
 });
 
+// Lembaran "Mahu ke mana?" dalam landskap: separuh lebar (peta kelihatan di sebelah) dan tidak melebihi skrin walaupun teks Besar (rakaman pemilik 2 Dis 2026).
+for (const file of FILES) test(`${file}: landskap: lembaran utama tidak memenuhi skrin (separuh lebar, tidak melebihi tinggi)`, async () => {
+  const { page, errors, close } = await open(file, { viewport: { width: 844, height: 360 } });
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      document.body.classList.add('big-text');
+      savePlaces({ home: null, work: null, favs: [], recent: Array.from({ length: 8 }, (_, i) => ({ title: 'Tempat ' + i, sub: 'Alamat ' + i, lat: 3 + i / 100, lng: 101.7 })) });
+      await w(400);
+      const b = document.getElementById('home').getBoundingClientRect(), sp = document.getElementById('speedo').getBoundingClientRect();
+      return { top: Math.round(b.top), width: Math.round(b.width), right: Math.round(b.right), speedoTop: Math.round(sp.top), speedoLeft: Math.round(sp.left), vw: innerWidth, vh: innerHeight };
+    });
+    assert.ok(r.top >= 0, 'melebihi skrin: ' + JSON.stringify(r));
+    assert.ok(r.width <= r.vw * 0.6, 'terlalu lebar: ' + JSON.stringify(r));
+    assert.ok(r.speedoTop >= 0 && r.speedoLeft >= r.right, 'meter laju terpotong/bertindih: ' + JSON.stringify(r));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 // Landskap + teks Besar (zoom 1.18): panel navigasi melebar, meter laju tidak boleh tertutup di belakangnya (rakaman pemilik 1 Dis 2026).
 for (const file of FILES) test(`${file}: landskap + teks Besar: meter laju tidak bertindih dengan panel navigasi`, async () => {
   const { page, errors, close } = await open(file, { viewport: { width: 926, height: 428 } });
