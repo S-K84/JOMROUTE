@@ -38,7 +38,7 @@ test('klien: petua pautan Google Maps juga bila hasil ada tetapi tiada yang meng
   assert.strictEqual(c.f('klinik kesihatan beserah', [R('Klinik Kesihatan Beserah', 'Kuantan')]), false);
   assert.strictEqual(c.f('klinik kesihatan beserah', [R('Klinik Kesihatan Balok'), R('Klinik Kesihatan Beserah')]), false);
   assert.strictEqual(c.f('a b', [R('X')]), false);   // tiada perkataan >= 3 huruf → tiada petua
-  assert.match(src, /rows \+ \(noFullMatch\(q, res\) \? MAPS_TIP : ''\)/);
+  assert.match(src, /rows \+ \(\(noFullMatch\(q, res\) \|\| allFar\(res, me\)\) \? MAPS_TIP : ''\)/);
 });
 
 test('klien: hasil carian disusun — sepadan penuh dahulu, tekaan jalan terakhir, dalam kumpulan ikut jarak (saluran uji)', () => {
@@ -73,4 +73,17 @@ test('stripPlus_: buang Plus Code di hadapan sahaja; alamat tanpa tempat selepas
   assert.strictEqual(ctx.stripPlus_('Jalan Ampang, Kuala Lumpur'), 'Jalan Ampang, Kuala Lumpur');
   assert.strictEqual(ctx.stripPlus_('Jalan Ampang, VMQ8+W8'), 'Jalan Ampang, VMQ8+W8');   // hanya di hadapan
   assert.strictEqual(ctx.stripPlus_(null), '');
+});
+
+test('klien: petua pautan Google Maps juga bila SEMUA hasil jauh (> 50 km) walaupun nama sepadan (Farmasi Alpro di Kuantan, 3 Dis 2026; saluran uji)', () => {
+  const vm = require('node:vm'), { clientScript } = require('./helpers');
+  const src = clientScript('IndexUji.html');
+  const c = {};
+  vm.runInNewContext('const dist = (a, b) => Math.abs(a.lat - b.lat) * 1000;' + src.match(/function allFar\([^)]*\) \{[\s\S]*?\n\}/)[0] + ';this.f = allFar;', c);
+  const me = { lat: 0, lng: 0 }, P = lat => ({ title: 'Farmasi Alpro', sub: '', lat, lng: 0 });
+  assert.strictEqual(c.f([P(67), P(95)], me), true);      // 67 km dan 95 km
+  assert.strictEqual(c.f([P(67), P(3)], me), false);      // satu dalam 3 km → tiada petua
+  assert.strictEqual(c.f([P(67)], null), false);          // lokasi tidak diketahui → tiada petua
+  assert.strictEqual(c.f([], me), false);                 // tiada hasil → mesej lain
+  assert.match(src, /noFullMatch\(q, res\) \|\| allFar\(res, me\)\) \? MAPS_TIP/);
 });
