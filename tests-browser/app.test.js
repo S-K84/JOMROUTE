@@ -1704,11 +1704,17 @@ async function rerouteAfterFixes(file, behind, fixes) {
     return r;
   } finally { await close(); }
 }
-for (const file of ['IndexUji.html']) {
+for (const file of FILES) {
   test(`${file}: laluan baharu di BELAKANG kereta → kira semula dalam <= 12 s (dahulu ~21 s)`, async () => {
     const { first } = await rerouteAfterFixes(file, true, 12);
     assert.ok(first !== null && first <= 12, 'kiraan semula pertama pada bacaan ke-' + first);
   });
+  test(`${file}: memandu MENGIKUT laluan → tiada kiraan semula (app biasa & uji)`, async () => {
+    const { first } = await rerouteAfterFixes(file, false, 30);
+    assert.strictEqual(first, null);
+  });
+}
+for (const file of ['IndexUji.html']) {   // baris "Skrin:" hanya ada pada versi (uji)
   test(`${file}: baris "Skrin:" pemilik mencatat kiraan semula (sebab, jarak dari garisan, tunggu, masa jawab)`, async () => {
     const { info } = await rerouteAfterFixes(file, true, 14);
     assert.match(info, /kira semula: [\d:]+ \S+ salah-arah off=\d+m\/\d+m acc=\d+ 14km\/j tunggu=\d+ jawab=\d+\.\ds/);
@@ -1751,7 +1757,7 @@ async function straightPastTurn(file) {
     return r;
   } finally { await close(); }
 }
-for (const file of ['IndexUji.html']) {
+for (const file of FILES) {
   test(`${file}: terus lurus pada selekoh → kira semula dalam <= 5 bacaan selepas selekoh (dahulu ~8-10)`, async () => {
     const { first, cornerFix } = await straightPastTurn(file);
     assert.ok(first !== null && first - cornerFix <= 5, 'kiraan semula pada bacaan ' + first + ', selekoh dilepasi pada ' + cornerFix);
