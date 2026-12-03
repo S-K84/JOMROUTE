@@ -312,6 +312,7 @@
       cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.4); }
     body[data-mode="nav"] #navTop { display:flex; }
     #navTop.off { opacity:.4; transition:opacity .3s; }
+    body.lp-open #home, body.lp-open #panel { visibility:hidden; }   /* pop-up tekan lama tidak terpotong di belakang panel */
     .nav-arrow { flex:none; display:flex; }
     .nav-txt { flex:1; min-width:0; }
     .nav-dist { font-size:28px; font-weight:800; }
@@ -2435,7 +2436,8 @@ function onLongPress(ll) {
   const popup = L.popup({ closeButton: true, autoPan: true, closeOnClick: false, offset: [0, -30] })
     .setLatLng(ll).setContent(lpPopup(pl)).openOn(map);
   state.lpPopupObj = popup;
-  popup.on('remove', () => { if (state.lpPopupObj === popup && lpMarker) { lpMarker.remove(); lpMarker = null; } });
+  document.body.classList.add('lp-open');
+  popup.on('remove', () => { if (state.lpPopupObj === popup) document.body.classList.remove('lp-open'); if (state.lpPopupObj === popup && lpMarker) { lpMarker.remove(); lpMarker = null; } });
   // Nama jalan (jika ada) — hanya untuk paparan; koordinat tepat yang dipilih pengguna dikekalkan
   pl.named = token && !offline ? call('whereAmI', token, ll.lat, ll.lng).then(r => {
     if (state.lpPlace !== pl || !r || !r.road) return;

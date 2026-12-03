@@ -1769,3 +1769,29 @@ for (const file of FILES) {
     assert.strictEqual(dimmed, true);
   });
 }
+
+// 3 Dis 2026 (tangkapan pemilik): tekan lama pada peta semasa panel pilihan laluan dibuka. Pop-up (Pergi ke sini / Rumah / Kerja / Kegemaran)
+// diletakkan ikut tepi PETA, tetapi panel menutup bahagian bawah peta, jadi butang di bawah terpotong di belakang panel.
+for (const file of FILES) for (const vector of [false, true]) test(`${file}: tekan lama semasa panel laluan tinggi — keempat-empat butang pop-up boleh ditekan (${vector ? 'peta vektor' : 'peta lama'})`, async () => {
+  const { page, errors, close } = await open(file, { viewport: { width: 428, height: 747 } }, vector ? { vector: true } : undefined);
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(x => setTimeout(x, ms));
+      state.manualLoc = false; setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() }); await w(50);
+      planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(600);
+      document.getElementById('panel').style.minHeight = '560px'; await w(200);   // 2-3 kad laluan: panel > separuh skrin
+      const c = map.getContainer().getBoundingClientRect();
+      onLongPress(map.mouseEventToLatLng({ clientX: c.left + c.width * 0.5, clientY: c.top + 120 })); await w(500);   // tengah ruang peta di atas panel (panel bermula ~187 px)
+      document.getElementById('toast').style.display = 'none';   // mesej sementara (hilang sendiri) bukan sebahagian daripada ujian
+      const hit = [...document.querySelectorAll('[data-lp]')].map(b => {
+        const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return b.dataset.lp + ':' + (e === b || b.contains(e));
+      });
+      map.closePopup(); await w(200);
+      return { hit, panelBack: getComputedStyle(document.getElementById('panel')).visibility };
+    });
+    assert.deepStrictEqual(r.hit, ['go:true', 'home:true', 'work:true', 'fav:true'], JSON.stringify(r));
+    assert.strictEqual(r.panelBack, 'visible');      // panel kembali bila pop-up ditutup
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
