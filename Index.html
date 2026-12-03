@@ -2508,6 +2508,10 @@ function noFullMatch(q, res) {
   const words = String(q).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3);
   return words.length > 0 && !res.some(p => words.every(w => (p.title + ' ' + p.sub).toLowerCase().includes(w)));
 }
+/** Semua hasil > 50 km dari pengguna (nama sepadan tetapi cawangan dekat tiada dalam data OSM, cth. Alpro Kuantan 3 Dis 2026) → paparkan petua juga. */
+function allFar(res, me) {
+  return !!me && res.length > 0 && res.every(p => dist(me, p) > 50000);
+}
 /** Susun hasil carian: yang sepadan semua perkataan dahulu, tekaan jalan ("Anggaran") terakhir; dalam kumpulan sama, yang paling dekat dahulu. */
 function rankPlaces(q, res, me) {
   if (!me) return res;
@@ -2544,7 +2548,7 @@ async function doSearch() {
     box.innerHTML = res.length
       ? (onlyGuess(q, res)
         ? `<div class="hint" style="padding:12px 4px 4px; text-align:left">Tempat "${esc(q)}" tidak dijumpai. Ini hanya jalan yang paling hampir (anggaran).</div>${rows}` + MAPS_TIP
-        : rows + (noFullMatch(q, res) ? MAPS_TIP : ''))
+        : rows + ((noFullMatch(q, res) || allFar(res, me)) ? MAPS_TIP : ''))
       : '<div class="hint">Tiada hasil. Cuba tambah nama kawasan, cth. "P&C Kitchen Bandar Serenia".</div>';
   } catch (e) { if (!stale()) box.innerHTML = '<div class="hint">' + esc(isNetErr(e) ? '📵 Tiada liputan.' : (e.message || e)) + '</div>'; }
 }

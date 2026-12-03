@@ -1334,7 +1334,7 @@ for (const file of FILES) test(`${file}: carian nama yang hanya memberi tekaan j
     assert.match(r.tekaan, /Tempat "Darul Iman training center" tidak dijumpai/);
     assert.match(r.tekaan, /Jalan Pupuk/); assert.match(r.tekaan, /tampal di sini/);
     assert.doesNotMatch(r.biasa, /tidak dijumpai|tampal di sini/); assert.match(r.biasa, /Darul Iman/);
-    if (file === 'IndexUji.html') assert.match(r.jauh, /Darul Iman[\s\S]*tampal di sini/);   // Index.html belum ada (saluran uji)
+    assert.match(r.jauh, /Darul Iman[\s\S]*tampal di sini/);   // > 50 km: petua juga (Alpro Kuantan, 3 Dis 2026)
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });

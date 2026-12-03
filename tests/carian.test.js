@@ -75,9 +75,9 @@ test('stripPlus_: buang Plus Code di hadapan sahaja; alamat tanpa tempat selepas
   assert.strictEqual(ctx.stripPlus_(null), '');
 });
 
-test('klien: petua pautan Google Maps juga bila SEMUA hasil jauh (> 50 km) walaupun nama sepadan (Farmasi Alpro di Kuantan, 3 Dis 2026; saluran uji)', () => {
+for (const file of ['Index.html', 'IndexUji.html']) test(file + ': klien: petua pautan Google Maps juga bila SEMUA hasil jauh (> 50 km) walaupun nama sepadan (Farmasi Alpro di Kuantan, 3 Dis 2026)', () => {
   const vm = require('node:vm'), { clientScript } = require('./helpers');
-  const src = clientScript('IndexUji.html');
+  const src = clientScript(file);
   const c = {};
   vm.runInNewContext('const dist = (a, b) => Math.abs(a.lat - b.lat) * 1000;' + src.match(/function allFar\([^)]*\) \{[\s\S]*?\n\}/)[0] + ';this.f = allFar;', c);
   const me = { lat: 0, lng: 0 }, P = lat => ({ title: 'Farmasi Alpro', sub: '', lat, lng: 0 });
