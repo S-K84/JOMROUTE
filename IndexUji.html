@@ -311,6 +311,7 @@
       gap:14px; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; background:var(--nav-bg); color:var(--nav-fg);
       cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.4); }
     body[data-mode="nav"] #navTop { display:flex; }
+    #navTop.off { opacity:.4; transition:opacity .3s; }
     .nav-arrow { flex:none; display:flex; }
     .nav-txt { flex:1; min-width:0; }
     .nav-dist { font-size:28px; font-weight:800; }
@@ -4039,7 +4040,7 @@ function startNav() {
   state.routePts = state.routes[state.selRoute].pts;
   if (window.__glPrefetch) window.__glPrefetch(state.routePts);   // jubin laluan disimpan awal (peta kekal ada jika isyarat putus)
   state.stepIdx = 0; state.meSeg = 0; state.spoken = {};
-  state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.stopSince = 0; state.saidNear = false; state.lastTickT = 0;
+  state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.driftCount = 0; state.prevOff = null; state.stopSince = 0; state.saidNear = false; state.lastTickT = 0;
   state.jamSaid = new Set(); state.jamAhead = null;
   state.navId = (state.navId || 0) + 1; state.fasterAt = Date.now();
   store.set('jk_active', JSON.stringify({ dest: state.dest, t: Date.now() }));
@@ -4118,7 +4119,11 @@ function onNavTick() {
   // + sudah > 25 m dari garisan pun dikira salah arah (dahulu ~21 s sebelum kiraan semula: 2 Dis 2026).
   state.backCount = (state.maxAlong - loc.along > 80 || loc.off > 25) && opposite ? (state.backCount || 0) + 1 : 0;
   const wrongWay = state.backCount >= 2;
-  const wantRr = state.offCount >= 2 || wrongWay;
+  // Menyimpang (3 Dis 2026: terus lurus pada selekoh, banner beku ~9 s sebelum > 60 m): > 30 m dari garisan DAN makin jauh, 2 bacaan
+  const drifting = loc.off > Math.max(30, (me.acc || 0) * 1.5) && state.prevOff != null && loc.off > state.prevOff + 2 && (me.speed || 0) > 5;
+  state.driftCount = drifting ? (state.driftCount || 0) + 1 : 0; state.prevOff = loc.off;
+  document.getElementById('navTop').classList.toggle('off', loc.off > 30 && (me.speed || 0) > 5);   // banner lama tidak lagi betul
+  const wantRr = state.offCount >= 2 || wrongWay || state.driftCount >= 2;
   if (wantRr && Date.now() - state.lastReroute <= 10000) state.rrWait = (state.rrWait || 0) + 1;   // diagnostik: bacaan yang ditahan jeda
   if (wantRr && Date.now() - state.lastReroute > 10000) {   // kiraan semula ~2 s; jeda 10 s (dahulu 20 s)
     state.lastReroute = Date.now();
@@ -4128,7 +4133,7 @@ function onNavTick() {
       toast('🔄 Mengira semula laluan ke ' + (state.dest.title || 'destinasi') + '…');
       speak(VOICE[voiceLang].reroute, 'reroute');
       // Diagnostik pemilik (baris "Skrin:" di ☰): kenapa kiraan semula lambat (2 Dis 2026: 2 rakaman, punca kedua belum jelas)
-      const ev = { t: Date.now(), why: wrongWay ? 'salah-arah' : 'keluar', off: Math.round(loc.off), lim: Math.round(offLimit),
+      const ev = { t: Date.now(), why: wrongWay ? 'salah-arah' : state.offCount >= 2 ? 'keluar' : 'menyimpang', off: Math.round(loc.off), lim: Math.round(offLimit),
         acc: Math.round(me.acc || 0), kmh: Math.round(me.speed || 0), wait: state.rrWait || 0 };
       state.rrWait = 0; window.__rr = (window.__rr || []).concat(ev).slice(-3);
       planRoute(state.dest, true).then(() => { ev.ms = Date.now() - ev.t; });
@@ -4183,7 +4188,7 @@ function checkJams(r, along) {
 /** Mulakan semula kedudukan navigasi pada laluan baharu (laluan bermula di kedudukan semasa). */
 function resetNavRoute() {
   state.routePts = state.routes[state.selRoute].pts; state.stepIdx = 0; state.meSeg = 0; state.spoken = {};
-  state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.meAlong = 0; state.stopSince = 0;
+  state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.driftCount = 0; state.prevOff = null; state.meAlong = 0; state.stopSince = 0;
   if (window.__glPrefetch) window.__glPrefetch(state.routePts);   // laluan baharu (kira semula / lebih pantas / singgah)
 }
 

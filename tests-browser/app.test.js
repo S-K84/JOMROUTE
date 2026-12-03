@@ -1719,3 +1719,45 @@ for (const file of ['IndexUji.html']) {
     assert.match(info, /kira semula: tiada/);
   });
 }
+
+// 3 Dis 2026 (2 rakaman pemilik): laluan belok kanan di persimpangan, kereta terus LURUS 10 m/s. Banner beku ~9 s (toast pada
+// ~70-90 m selepas selekoh) kerana "keluar laluan" perlu > 60 m. Laluan: 90 m ke utara kemudian ke timur; kereta mula 45 m sebelum selekoh.
+async function straightPastTurn(file) {
+  const { page, errors, close } = await open(file);
+  try {
+    await startNav(page);
+    const r = await page.evaluate(async () => {
+      const real = Date.now.bind(Date); let off = 0; Date.now = () => real() + off;
+      const lat0 = state.me.lat, r0 = state.routes[state.selRoute], corner = lat0 + 0.0008;
+      const pts = [{ lat: lat0, lng: 101.7 }, { lat: corner, lng: 101.7 }, { lat: corner, lng: 101.7018 }];
+      const steps = [{ text: 'Belok kanan', road: 'Jalan Baluk', lat: corner, lng: 101.7, maneuver: 'turn-right', distM: 90 },
+        { text: 'Destinasi', road: 'Destinasi', lat: corner, lng: 101.7018, maneuver: '', distM: 0 }];
+      state.routes = [prepRoute(Object.assign({}, r0, { pts, steps }))]; state.selRoute = 0;
+      resetNavRoute(); state.lastReroute = Date.now() - 60000;
+      const before = __calls.filter(c => c === 'getRoute').length;
+      let first = null, cornerFix = null, dimmed = false;
+      for (let i = 1; i <= 16; i++) {
+        off += 1000;
+        const lat = lat0 + 0.0004 + i * 0.00009;                  // ~10 m/s ke utara, melepasi selekoh pada bacaan ke-5
+        if (cornerFix === null && lat > corner) cornerFix = i;
+        setMe({ lat, lng: 101.7, heading: 0, speed: 36, t: Date.now(), acc: 8 });
+        await new Promise(r => setTimeout(r, 5));
+        if (state.navTopKey && document.getElementById('navTop').classList.contains('off')) dimmed = true;
+        if (first === null && __calls.filter(c => c === 'getRoute').length > before) first = i;
+      }
+      return { first, cornerFix, dimmed };
+    });
+    assert.deepStrictEqual(errors, []);
+    return r;
+  } finally { await close(); }
+}
+for (const file of ['IndexUji.html']) {
+  test(`${file}: terus lurus pada selekoh → kira semula dalam <= 5 bacaan selepas selekoh (dahulu ~8-10)`, async () => {
+    const { first, cornerFix } = await straightPastTurn(file);
+    assert.ok(first !== null && first - cornerFix <= 5, 'kiraan semula pada bacaan ' + first + ', selekoh dilepasi pada ' + cornerFix);
+  });
+  test(`${file}: banner dimalapkan bila kereta menyimpang dari laluan`, async () => {
+    const { dimmed } = await straightPastTurn(file);
+    assert.strictEqual(dimmed, true);
+  });
+}
