@@ -870,6 +870,23 @@
       <p class="pop-muted" style="font-size:14px">Nama samaran ini dipaparkan pada laporan anda.</p>
       <input type="text" class="field" id="nameInput" maxlength="30" placeholder="Nama samaran">
       <button class="btn btn-accent" id="btnName" style="width:100%; margin-top:14px">Mula</button>
+      <button class="btn btn-soft" id="btnNameRc" style="width:100%; margin-top:8px">Saya ada kod pemulihan</button>
+    </div>
+  </div>
+
+  <div class="modal" id="rcModal">
+    <div class="sheet">
+      <span class="handle"></span>
+      <h3>Kod pemulihan</h3>
+      <p class="pop-muted" style="font-size:14px">Catat kod ini di tempat selamat (atau tangkap skrin). Jika data anda hilang selepas Google menukar ID akaun anda, masukkan kod ini untuk memulihkannya. Sesiapa yang ada kod ini boleh memulihkan data anda, jadi jangan kongsikan.</p>
+      <div class="linkbox" id="rcCode" style="font:700 24px/1.3 ui-monospace,Menlo,monospace; letter-spacing:2px; text-align:center; user-select:all; -webkit-user-select:all">…</div>
+      <button class="btn btn-soft" id="btnRcCopy" style="width:100%; margin-top:8px">Salin kod</button>
+      <p class="pop-muted" style="font-size:14px; margin-top:16px">Sudah ada kod dari akaun sebelum ini? Masukkan di sini:</p>
+      <input type="text" class="field" id="rcInput" maxlength="20" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <div style="display:flex; gap:10px; margin-top:14px">
+        <button class="btn btn-soft" data-close>Tutup</button>
+        <button class="btn btn-accent" id="btnRcGo" style="flex:1">Pulihkan data</button>
+      </div>
     </div>
   </div>
 
@@ -1898,6 +1915,13 @@ const EN = {
   'Token lama tidak sah.': 'The old session is not valid.', 'Tiada data untuk dipulihkan.': 'There is no data to restore.',
   'Kod pemulihan tidak sah.': 'That recovery code is not valid.', 'Kod ini milik akaun anda sekarang.': 'This code belongs to your current account.',
   'Pulihkan data anda?': 'Restore your data?', 'Bukan saya': 'Not me', 'Pulihkan': 'Restore',
+  'Kod pemulihan': 'Recovery code', 'Salin kod': 'Copy code', 'Pulihkan data': 'Restore data', 'Saya ada kod pemulihan': 'I have a recovery code',
+  'Kod pemulihan saya': 'My recovery code', 'Catat kod, atau masukkan kod lama': 'Note your code, or enter an old one',
+  'Catat kod ini di tempat selamat (atau tangkap skrin). Jika data anda hilang selepas Google menukar ID akaun anda, masukkan kod ini untuk memulihkannya. Sesiapa yang ada kod ini boleh memulihkan data anda, jadi jangan kongsikan.':
+    'Keep this code somewhere safe (or take a screenshot). If your data disappears after Google changes your account ID, enter this code to restore it. Anyone with this code can restore your data, so do not share it.',
+  'Sudah ada kod dari akaun sebelum ini? Masukkan di sini:': 'Already have a code from before? Enter it here:',
+  'Google menukar ID akaun anda setiap ~30 hari. Jika nama dan tempat anda hilang, kod ini memulihkannya.': 'Google changes your account ID about every 30 days. If your nickname and places disappear, this code restores them.',
+  '📋 Kod disalin.': '📋 Code copied.', 'Tekan lama kod untuk salin.': 'Press and hold the code to copy.',
   'Google menukar ID akaun anda untuk JomRoute setiap 30 hari. Pelayar ini ada data dari akaun sebelum ini:':
     'Google changes your JomRoute account ID every 30 days. This browser has data from the previous account:',
   'Pulihkan mata, tetapan dan tempat (Rumah, Kerja, kegemaran) ke akaun anda sekarang?':
@@ -2948,7 +2972,10 @@ const PAGES = {
           sub: 'Matikan untuk simpan dalam telefon sahaja' }),
         sRow({ doAct: 'hideNow', icon: lineIcon('pin'), color: '#e53935', label: 'Padam lokasi saya dari server sekarang' }),
         sRow({ doAct: 'delPrefs', icon: lineIcon('cloud'), color: '#e53935', label: 'Padam tetapan & tempat saya dari server' }),
-        sRow({ doAct: 'clearHist', icon: lineIcon('trash'), color: '#e53935', label: 'Padam sejarah carian' })]) };
+        sRow({ doAct: 'clearHist', icon: lineIcon('trash'), color: '#e53935', label: 'Padam sejarah carian' })]) +
+      (!p || p.signedIn ? sec('Kod pemulihan') +
+        note('Google menukar ID akaun anda setiap ~30 hari. Jika nama dan tempat anda hilang, kod ini memulihkannya.') +
+        list([sRow({ doAct: 'recovery', icon: lineIcon('lock'), color: '#546e7a', label: 'Kod pemulihan saya', sub: 'Catat kod, atau masukkan kod lama' })]) : '') };
   },
 
   places: () => {
@@ -3190,6 +3217,7 @@ function onSettingsClick(e) {
       (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(INVITE_URL) : Promise.reject())
         .then(() => toast('📋 Pautan disalin.'), () => toast('Tekan lama pautan di atas untuk salin.'));
     }
+    else if (a === 'recovery') { closeDrawer(); closeSettings(); openRecovery(); }
     else if (a === 'testVoice') speak(VOICE[voiceLang].test, 'test');
     else if (a === 'clearHist') { const p = places(); p.recent = []; savePlaces(p); toast('Sejarah carian dipadam.'); }
     else if (a === 'delPrefs') {
@@ -5749,6 +5777,39 @@ async function deleteMine(id, btn) {
     await call('deleteMyReport', token, id);
     toast('🗑️ Laporan dipadam.'); map.closePopup(); refresh();
   } catch (e) { btn.disabled = false; toast(isNetErr(e) ? '📵 Tiada liputan.' : (e.message || e)); }
+}
+// Kod pemulihan (pengguna Google): catat kod; selepas ID bertukar, masukkan kod untuk memulihkan data tanpa token lama
+function openRecovery() {
+  $('rcCode').textContent = '…'; $('rcInput').value = '';
+  $('rcModal').style.display = 'flex';
+  if (!token) return;
+  call('getRecoveryCode', token).then(r => { $('rcCode').textContent = r.code; })
+    .catch(e => { $('rcCode').textContent = '—'; toast(isNetErr(e) ? '📵 Tiada liputan.' : (e.message || e)); });
+}
+$('btnNameRc').onclick = openRecovery;
+$('btnRcCopy').onclick = () => {
+  const c = $('rcCode').textContent;
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(c) : Promise.reject())
+    .then(() => toast('📋 Kod disalin.'), () => toast('Tekan lama kod untuk salin.'));
+};
+$('btnRcGo').onclick = async () => {
+  const v = $('rcInput').value.trim(), b = $('btnRcGo');
+  if (!v || !token) return;
+  b.disabled = true;
+  try {
+    const r = await call('redeemRecoveryCode', token, v);
+    try { await reloadPrefsNow(); } catch (err) { /* data sudah dipindah; dimuat semula pada buka seterusnya */ }
+    $('rcModal').style.display = 'none';
+    if (userName) $('nameModal').style.display = 'none';
+    toast('✅ Data anda dipulihkan · ' + (Number(r && r.points) || 0) + ' mata');
+    state.profile = null; loadProfile();
+  } catch (e) { toast(isNetErr(e) ? '📵 Tiada liputan.' : (e.message || e)); }
+  finally { b.disabled = false; }
+};
+async function reloadPrefsNow() {
+  const p = await call('loadPrefs', token);
+  store.del('jk_prefs_t');
+  applyPrefs(p);
 }
 let favEdit = -1;
 $('btnFavSave').onclick = () => {

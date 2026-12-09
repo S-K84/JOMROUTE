@@ -1830,7 +1830,7 @@ for (const file of ['IndexUji.html']) test(`${file}: panel pentadbir — "Cari I
 
 // ---- Kod pemulihan (pengguna biasa, bukan pemilik): Tetapan > Akaun > Kod pemulihan, dan pautan pada kad "Selamat datang".
 // Bila ID Google bertukar dan storan telefon kosong, token lama tiada dan "Pulihkan data anda?" tidak muncul.
-for (const file of ['IndexUji.html']) test(`${file}: kod pemulihan — Tetapan > Akaun memaparkan kod, memasukkan kod memulihkan nama & Terkini`, async () => {
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: kod pemulihan — Tetapan > Akaun memaparkan kod, memasukkan kod memulihkan nama & Terkini`, async () => {
   const { page, errors, close } = await open(file);
   try {
     await page.evaluate(() => {
@@ -1857,7 +1857,7 @@ for (const file of ['IndexUji.html']) test(`${file}: kod pemulihan — Tetapan >
   } finally { await close(); }
 });
 
-for (const file of ['IndexUji.html']) test(`${file}: kod pemulihan — pautan pada kad "Selamat datang" membuka tetingkap kod di atasnya, dan kad ditutup selepas berjaya`, async () => {
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: kod pemulihan — pautan pada kad "Selamat datang" membuka tetingkap kod di atasnya, dan kad ditutup selepas berjaya`, async () => {
   const { page, errors, close } = await open(file);
   try {
     await page.evaluate(() => {
