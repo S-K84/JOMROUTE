@@ -1795,3 +1795,35 @@ for (const file of FILES) for (const vector of [false, true]) test(`${file}: tek
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+// ---- Pemilik: pindah data dari ID lama (saluran uji sahaja dahulu). Bila Google menukar ID dan storan telefon kosong,
+// token lama tiada dan "Pulihkan data anda?" tidak muncul; pemilik memilih ID lamanya dalam panel pentadbir.
+for (const file of ['IndexUji.html']) test(`${file}: panel pentadbir — "Cari ID lama" menyenaraikan ID, pindah (tekan dua kali) memulihkan nama & Terkini serta-merta`, async () => {
+  const { page, errors, close } = await open(file);
+  try {
+    await page.evaluate(() => {
+      window.__moved = [];
+      window.__override = {
+        adminOverview: () => ({ activeUsers: 1, usersHour: 1, reports: 0, reportsDay: 0, shares: 0, byType: {}, quota: [], recent: [], banned: [], camSug: [] }),
+        adminListIds: () => [{ id: 'g_JlbimLama12345', name: 'Suffian <b>X</b>', points: 41, reports: 27, last: Date.now() - 3600e3, hasPrefs: true }],
+        adminMoveData: a => { __moved.push(a[1]); return { ok: true, points: 41 }; },
+        loadPrefs: () => ({ t: Date.now() + 5000, name: 'Ali Lama', settings: {}, voice: 'ms', sound: true, hidden: false, tol: false, headup: true,
+          places: { home: null, work: null, favs: [], recent: [{ title: 'Tempat Terkini Lama', sub: '', lat: 3.1, lng: 101.7 }] } })
+      };
+      state.isOwner = true; openAdmin();
+    });
+    await page.waitForSelector('[data-adm="ids"]');
+    await page.click('[data-adm="ids"]');
+    await page.waitForSelector('[data-adm="move"]');
+    const txt = await page.textContent('#adminBody');
+    assert.match(txt, /41 mata/); assert.match(txt, /27 laporan/);
+    assert.ok(!(await page.$('#admIds b')), 'nama pengguna mesti melalui esc(), bukan HTML');
+    await page.click('[data-adm="move"]');                       // tekan pertama: "Pasti?"
+    assert.strictEqual(await page.evaluate(() => __moved.length), 0);
+    await page.click('[data-adm="move"]');                       // kedua: pindah
+    await page.waitForFunction(() => __moved.length === 1);
+    assert.strictEqual(await page.evaluate(() => __moved[0]), 'g_JlbimLama12345');
+    await page.waitForFunction(() => userName === 'Ali Lama' && places().recent.some(x => x.title === 'Tempat Terkini Lama'));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
