@@ -1827,3 +1827,58 @@ for (const file of ['IndexUji.html']) test(`${file}: panel pentadbir — "Cari I
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+// ---- Kod pemulihan (pengguna biasa, bukan pemilik): Tetapan > Akaun > Kod pemulihan, dan pautan pada kad "Selamat datang".
+// Bila ID Google bertukar dan storan telefon kosong, token lama tiada dan "Pulihkan data anda?" tidak muncul.
+for (const file of ['IndexUji.html']) test(`${file}: kod pemulihan — Tetapan > Akaun memaparkan kod, memasukkan kod memulihkan nama & Terkini`, async () => {
+  const { page, errors, close } = await open(file);
+  try {
+    await page.evaluate(() => {
+      window.__redeemed = [];
+      window.__override = {
+        getRecoveryCode: () => ({ code: 'ABCD-EFGH-JKMN' }),
+        redeemRecoveryCode: a => { __redeemed.push(a[1]); return { ok: true, points: 41 }; },
+        loadPrefs: () => ({ t: Date.now() + 5000, name: 'Ali Lama', settings: {}, voice: 'ms', sound: true, hidden: false, tol: false, headup: true,
+          places: { home: null, work: null, favs: [], recent: [{ title: 'Tempat Terkini Lama', sub: '', lat: 3.1, lng: 101.7 }] } })
+      };
+      state.profile = { signedIn: true, name: 'x', points: 0 };
+      openSet('account');
+    });
+    await page.click('[data-do="recovery"]');
+    await page.waitForFunction(() => document.getElementById('rcCode').textContent === 'ABCD-EFGH-JKMN');
+    assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('rcModal')).display), 'flex');
+    await page.fill('#rcInput', 'abcd efgh jkmn');
+    await page.click('#btnRcGo');
+    await page.waitForFunction(() => __redeemed.length === 1);
+    assert.strictEqual(await page.evaluate(() => __redeemed[0]), 'abcd efgh jkmn');   // server yang menormalkan
+    await page.waitForFunction(() => userName === 'Ali Lama' && places().recent.some(x => x.title === 'Tempat Terkini Lama'));
+    assert.strictEqual(await page.evaluate(() => document.getElementById('rcModal').style.display), 'none');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+for (const file of ['IndexUji.html']) test(`${file}: kod pemulihan — pautan pada kad "Selamat datang" membuka tetingkap kod di atasnya, dan kad ditutup selepas berjaya`, async () => {
+  const { page, errors, close } = await open(file);
+  try {
+    await page.evaluate(() => {
+      window.__override = {
+        getRecoveryCode: () => ({ code: 'ABCD-EFGH-JKMN' }),
+        redeemRecoveryCode: () => ({ ok: true, points: 5 }),
+        loadPrefs: () => ({ t: Date.now() + 5000, name: 'Ali Lama', settings: {}, voice: 'ms', sound: true, hidden: false, tol: false, headup: true, places: null })
+      };
+      userName = ''; document.getElementById('nameModal').style.display = 'flex';
+    });
+    await page.click('#btnNameRc');
+    await page.waitForFunction(() => document.getElementById('rcCode').textContent === 'ABCD-EFGH-JKMN');
+    // tetingkap kod mesti di ATAS kad "Selamat datang" (boleh disentuh)
+    assert.ok(await page.evaluate(() => {
+      const r = document.getElementById('btnRcGo').getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!el && !!el.closest('#rcModal');
+    }));
+    await page.fill('#rcInput', 'ABCD-EFGH-JKMN');
+    await page.click('#btnRcGo');
+    await page.waitForFunction(() => userName === 'Ali Lama' && document.getElementById('nameModal').style.display === 'none');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
