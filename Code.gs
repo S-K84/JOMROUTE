@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.09-a';
+const APP_VERSION = '2026.12.09-b';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -67,6 +67,8 @@ const CONFIG = {
     profile:   [120, 3600],
     prefsLoad: [120, 3600],   prefsSave: [240, 3600],
     migrate:   [5, 3600],     // pindah data dari ID lama (lihat migrateData)
+    recovery:  [30, 3600],    // lihat kod pemulihan sendiri (getRecoveryCode)
+    recoverTry: [5, 3600],    // cuba tebus kod pemulihan: 5 sejam seorang menyekat tekaan (redeemRecoveryCode)
     resolve:   [30, 3600],   G_resolve: [400, 3600],  // kuota UrlFetch ~20,000/hari
     G_photon:  [500, 3600],  // OpenStreetMap Photon — guna secara berhemah (perkhidmatan percuma)
     G_places:  [60, 21600]   // Google Places (berbayar selepas kuota percuma) — maks ~240 sehari
@@ -82,6 +84,8 @@ const SHEET_STATS = 'Statistik';
 const SHEET_PREFS = 'DataPengguna';
 const PREFS_HEADERS = ['PenggunaID', 'Data', 'Kemaskini'];
 const STATS_HEADERS = ['PenggunaID', 'Nama', 'Laporan', 'UndiDiterima', 'UndiDiberi', 'Sertai', 'Aktif'];
+const SHEET_RECOVERY = 'KodPulih';
+const RECOVERY_HEADERS = ['PenggunaID', 'Garam', 'Dicipta'];
 // Emoji "mood" yang dibenarkan (dipaparkan kepada pengguna lain di peta) — senarai tetap, bukan teks bebas
 const MOODS = ['🙂', '😎', '🤠', '😇', '🥳', '😴', '🤓', '😤', '🥶',
   '🤩', '👻', '🐱', '🦁', '🐼', '🚗', '🏍️', '🚕', '🚚'];
@@ -309,6 +313,72 @@ function migrateData(token, oldToken) {
   }
 }
 
+// ---------------------------------------------------------------- Kod pemulihan
+// Pengguna biasa yang storan telefonnya kosong tiada token lama, jadi "Pulihkan data anda?" tidak muncul. Mereka mencatat
+// kod ini (Tetapan > Akaun) dan memasukkannya selepas ID bertukar. Kod = HMAC(TOKEN_SECRET, garam rawak) jadi hamparan
+// hanya menyimpan garam, bukan kod. Baris (ID, garam) ikut data bila dipindah (moveUserData_), jadi kod kekal sah.
+const RC_ALPHABET_ = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // 31 aksara, tanpa I L O 0 1 yang mudah keliru
+const RC_LEN_ = 12;
+
+function recoverySheet_() {
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) throw new Error('Sistem belum disediakan.');
+  const ss = SpreadsheetApp.openById(id);
+  return ss.getSheetByName(SHEET_RECOVERY) || ensureSheet_(ss, SHEET_RECOVERY, RECOVERY_HEADERS);
+}
+
+/** Kod 12 aksara (tanpa sengkang) daripada garam. */
+function recoveryCodeRaw_(salt) {
+  const secret = PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET');
+  if (!secret) throw new Error('Sistem belum disediakan.');
+  const sig = Utilities.computeHmacSha256Signature('rc|' + salt, secret);
+  let out = '';
+  for (let i = 0; i < RC_LEN_; i++) out += RC_ALPHABET_.charAt(((sig[i] % 256) + 256) % 256 % RC_ALPHABET_.length);
+  return out;
+}
+const recoveryShow_ = raw => raw.replace(/(.{4})(?=.)/g, '$1-');
+
+/** Kod pemulihan pengguna ini (dicipta sekali, sama setiap kali selepas itu). */
+function getRecoveryCode(token) {
+  const userId = requireGoogle_(verify_(token));
+  rateLimit_('recovery', userId);
+  const lock = lock_();
+  try {
+    const sh = recoverySheet_();
+    const row = findRow_(sh, userId);
+    let salt;
+    if (row > 0) salt = String(sh.getRange(row, 2).getValue());
+    else { salt = hash_(Utilities.getUuid() + ':' + Date.now() + ':' + Math.random()); sh.appendRow([userId, salt, new Date()]); }
+    return { code: recoveryShow_(recoveryCodeRaw_(salt)) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Tebus kod: data ID yang memiliki kod itu dipindah ke pengguna semasa. */
+function redeemRecoveryCode(token, code) {
+  const me = requireGoogle_(verify_(token));
+  rateLimit_('recoverTry', me);   // cubaan salah pun dikira
+  const want = String(code == null ? '' : code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (want.length !== RC_LEN_) throw new Error('Kod pemulihan tidak sah.');
+  // Padanan (HMAC setiap baris) dibuat di luar kunci supaya pengguna lain tidak menunggu
+  const sh = recoverySheet_(), last = sh.getLastRow();
+  const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, 2).getValues();
+  let oldId = null;
+  rows.forEach(r => { if (safeEqual_(recoveryCodeRaw_(String(r[1])), want)) oldId = String(r[0]); });
+  if (!oldId) throw new Error('Kod pemulihan tidak sah.');
+  if (oldId === me) throw new Error('Kod ini milik akaun anda sekarang.');
+  const lock = lock_();
+  try {
+    const hasData = findRow_(statsSheet_(), oldId) > 0 || findRow_(prefsSheet_(), oldId) > 0;
+    if (!hasData) throw new Error('Tiada data untuk dipulihkan.');
+    carryBan_(oldId, me);   // kod bukan jalan keluar daripada sekatan
+    return { ok: true, points: moveUserData_(oldId, me, true) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /**
  * Pindahkan statistik & data pengguna dari oldId ke newId. Panggil DALAM kunci.
  * oldWins=false (pengguna mengesahkan sendiri): data yang paling baharu dikekalkan.
@@ -346,6 +416,14 @@ function moveUserData_(oldId, newId, oldWins) {
       if (oldWins || tOld > tNew) pf.getRange(pNew, 2, 1, 2).setValues([[protectCell_(String(pf.getRange(pOld, 2).getValue())), new Date()]]);
       pf.deleteRow(pOld);
     }
+  }
+  // Kod pemulihan ikut data supaya kod yang dicatat pengguna kekal sah walaupun ID bertukar lagi.
+  // Jika ID baharu sudah ada kod sendiri (pengguna melihat kod sebelum menebus), kod lama yang dikekalkan.
+  const rc = getSheet_(SHEET_RECOVERY), rOld = rc ? findRow_(rc, oldId) : -1;
+  if (rOld > 0) {
+    const rNew = findRow_(rc, newId);
+    rc.getRange(rOld, 1).setValue(newId);
+    if (rNew > 0) rc.deleteRow(rNew);
   }
   return points;
 }
@@ -1361,6 +1439,15 @@ function cleanup(e) {
     if (stats.getRange(1, 7).getValue() !== 'Aktif') stats.getRange(1, 7).setValue('Aktif').setFontWeight('bold');
     pruneSheet_(stats, STATS_HEADERS.length,
       x => new Date(x[6] || x[5]).getTime() > now - CONFIG.STATS_RETAIN_DAYS * 864e5);
+    // Kod pemulihan: buang baris yang datanya sudah dipadam (kod tidak berguna lagi); baris baharu (< 7 hari) dikekalkan
+    const hasData = new Set();
+    [statsSheet_(), prefsSheet_()].forEach(sh => {
+      const l = sh.getLastRow();
+      if (l >= 2) sh.getRange(2, 1, l - 1, 1).getValues().forEach(v => hasData.add(String(v[0])));
+    });
+    const rcSh = getSheet_(SHEET_RECOVERY);
+    if (rcSh) pruneSheet_(rcSh, RECOVERY_HEADERS.length,
+      x => hasData.has(String(x[0])) || new Date(x[2]).getTime() > now - 7 * 864e5);
     rebuildReports_();
     PropertiesService.getScriptProperties().setProperty('CLEANUP_AT', String(Date.now()));
   } finally {
