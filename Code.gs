@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.03-e';
+const APP_VERSION = '2026.12.09-a';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -302,40 +302,52 @@ function migrateData(token, oldToken) {
   const lock = lock_();
   try {
     if (!migrationOffer_(oldId, newId)) throw new Error('Tiada data untuk dipulihkan.');
-    // Statistik: gabung kiraan ke ID baharu (baris ID baharu, jika ada, belum ada mata), tarikh Sertai paling awal
-    const st = statsSheet_(), oldRow = findRow_(st, oldId);
-    let points = 0;
-    if (oldRow > 0) {
-      const o = st.getRange(oldRow, 1, 1, STATS_HEADERS.length).getValues()[0];
-      points = statsPoints_(o);
-      const newRow = findRow_(st, newId);
-      if (newRow > 0) {
-        const n = st.getRange(newRow, 1, 1, STATS_HEADERS.length).getValues()[0];
-        const joined = Math.min(new Date(o[5]).getTime() || Infinity, new Date(n[5]).getTime() || Infinity);
-        st.getRange(newRow, 2, 1, 6).setValues([[protectCell_(String(n[1] || o[1] || '')), Number(n[2]) + Number(o[2]),
-          Number(n[3]) + Number(o[3]), Number(n[4]) + Number(o[4]), isFinite(joined) ? new Date(joined) : new Date(), new Date()]]);
-        st.deleteRow(oldRow);
-      } else {
-        st.getRange(oldRow, 1).setValue(newId);
-        st.getRange(oldRow, 7).setValue(new Date());
-      }
-    }
-    // Data pengguna: ID baharu mungkin sudah menyimpan salinan dari pelayar ini — kekalkan yang paling baharu
-    const pf = prefsSheet_(), pOld = findRow_(pf, oldId);
-    if (pOld > 0) {
-      const pNew = findRow_(pf, newId);
-      if (pNew < 0) pf.getRange(pOld, 1).setValue(newId);
-      else {
-        const tOld = new Date(pf.getRange(pOld, 3).getValue()).getTime() || 0;
-        const tNew = new Date(pf.getRange(pNew, 3).getValue()).getTime() || 0;
-        if (tOld > tNew) pf.getRange(pNew, 2, 1, 2).setValues([[protectCell_(String(pf.getRange(pOld, 2).getValue())), new Date()]]);
-        pf.deleteRow(pOld);
-      }
-    }
+    const points = moveUserData_(oldId, newId, false);
     return { ok: true, points: points };
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Pindahkan statistik & data pengguna dari oldId ke newId. Panggil DALAM kunci.
+ * oldWins=false (pengguna mengesahkan sendiri): data yang paling baharu dikekalkan.
+ * oldWins=true (pemilik memilih ID lama): data ID lama menggantikan data ID baharu, kerana ID baharu biasanya hanya
+ * baris kosong yang baru dicipta selepas Google menukar ID dan storan telefon kosong.
+ */
+function moveUserData_(oldId, newId, oldWins) {
+  // Statistik: gabung kiraan ke ID baharu (baris ID baharu, jika ada, belum ada mata), tarikh Sertai paling awal
+  const st = statsSheet_(), oldRow = findRow_(st, oldId);
+  let points = 0;
+  if (oldRow > 0) {
+    const o = st.getRange(oldRow, 1, 1, STATS_HEADERS.length).getValues()[0];
+    points = statsPoints_(o);
+    const newRow = findRow_(st, newId);
+    if (newRow > 0) {
+      const n = st.getRange(newRow, 1, 1, STATS_HEADERS.length).getValues()[0];
+      const joined = Math.min(new Date(o[5]).getTime() || Infinity, new Date(n[5]).getTime() || Infinity);
+      const name = oldWins ? (o[1] || n[1]) : (n[1] || o[1]);
+      st.getRange(newRow, 2, 1, 6).setValues([[protectCell_(String(name || '')), Number(n[2]) + Number(o[2]),
+        Number(n[3]) + Number(o[3]), Number(n[4]) + Number(o[4]), isFinite(joined) ? new Date(joined) : new Date(), new Date()]]);
+      st.deleteRow(oldRow);
+    } else {
+      st.getRange(oldRow, 1).setValue(newId);
+      st.getRange(oldRow, 7).setValue(new Date());
+    }
+  }
+  // Data pengguna: ID baharu mungkin sudah menyimpan salinan dari pelayar ini
+  const pf = prefsSheet_(), pOld = findRow_(pf, oldId);
+  if (pOld > 0) {
+    const pNew = findRow_(pf, newId);
+    if (pNew < 0) pf.getRange(pOld, 1).setValue(newId);
+    else {
+      const tOld = new Date(pf.getRange(pOld, 3).getValue()).getTime() || 0;
+      const tNew = new Date(pf.getRange(pNew, 3).getValue()).getTime() || 0;
+      if (oldWins || tOld > tNew) pf.getRange(pNew, 2, 1, 2).setValues([[protectCell_(String(pf.getRange(pOld, 2).getValue())), new Date()]]);
+      pf.deleteRow(pOld);
+    }
+  }
+  return points;
 }
 
 function sign_(uid) {
@@ -2142,6 +2154,46 @@ function adminOverview(token) {
     shares: shares, byType: byType, quota: quota, recent: reps.slice(0, 100), banned: bannedList_(),
     camSug: adminCamSuggestions_()
   };
+}
+
+/**
+ * Pemilik sahaja: senarai ID (g_…) lain yang ada data (nama, mata, laporan, masa aktif), untuk memilih ID lama sendiri
+ * bila Google menukar ID dan storan telefon kosong (token lama tiada, jadi tawaran "Pulihkan data anda?" tidak muncul).
+ * Isi data (Rumah/Kerja/tempat) TIDAK dipulangkan.
+ */
+function adminListIds(token) {
+  const me = requireOwner_(token);
+  const map = {}, t = v => new Date(v).getTime() || 0;
+  const st = statsSheet_(), lastS = st.getLastRow();
+  if (lastS >= 2) st.getRange(2, 1, lastS - 1, STATS_HEADERS.length).getValues().forEach(r => {
+    const id = String(r[0]);
+    if (/^g_/.test(id)) map[id] = { id: id, name: String(r[1] || ''), points: statsPoints_(r), reports: Number(r[2]) || 0,
+      last: Math.max(t(r[6]), t(r[5])), hasPrefs: false };
+  });
+  const pf = prefsSheet_(), lastP = pf.getLastRow();
+  if (lastP >= 2) pf.getRange(2, 1, lastP - 1, 3).getValues().forEach(r => {
+    const id = String(r[0]);
+    if (!/^g_/.test(id)) return;
+    const x = map[id] || (map[id] = { id: id, name: '', points: 0, reports: 0, last: 0, hasPrefs: false });
+    x.hasPrefs = true;
+    x.last = Math.max(x.last, t(r[2]));
+    if (!x.name) { try { x.name = cleanPrefs_(JSON.parse(String(r[1]))).name; } catch (e) { /* data rosak: tiada nama */ } }
+  });
+  return Object.keys(map).filter(id => id !== me).map(id => map[id]).sort((a, b) => b.last - a.last).slice(0, 50);
+}
+
+/** Pemilik sahaja: pindahkan data ID lama (pilihan pemilik) ke ID pemilik sekarang. Data lama menggantikan baris baharu. */
+function adminMoveData(token, oldId) {
+  const me = requireOwner_(token);
+  oldId = String(oldId || '');
+  if (!/^g_[A-Za-z0-9_-]{8,40}$/.test(oldId) || oldId === me) throw new Error('ID pengguna tidak sah.');
+  const lock = lock_();
+  try {
+    if (findRow_(statsSheet_(), oldId) < 0 && findRow_(prefsSheet_(), oldId) < 0) throw new Error('Tiada data untuk dipulihkan.');
+    return { ok: true, points: moveUserData_(oldId, me, true) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function adminDeleteReport(token, id) {

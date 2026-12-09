@@ -96,3 +96,82 @@ test('ID sama (tiada pertukaran): tiada tawaran', () => {
   const env = setup();
   assert.strictEqual(env.login('kunci-lama').migrate, undefined);
 });
+
+// ---- Panel pentadbir: pemilik memindahkan data dari ID lama (bila storan telefon kosong, jadi token lama tiada
+// dan tawaran "Pulihkan data anda?" tidak boleh muncul; rakaman pemilik 9 Dis 2026)
+function ownerSetup() {
+  const env = setup();
+  const s = env.login('kunci-baharu');
+  env.newId = idOf(s.token); env.newToken = s.token;
+  env.session.email = env.session.owner;     // pemilik skrip
+  return env;
+}
+
+test('adminListIds: hanya pemilik; senarai ID lain dengan nama, mata, laporan & masa — tanpa isi data (Rumah/Kerja)', () => {
+  const env = ownerSetup();
+  assert.strictEqual(typeof env.ctx.adminListIds, 'function');
+  const l = env.ctx.adminListIds(env.newToken);
+  assert.strictEqual(l.length, 1);
+  assert.strictEqual(l[0].id, env.oldId);
+  assert.strictEqual(l[0].name, 'Ali');
+  assert.strictEqual(l[0].points, 41);
+  assert.strictEqual(l[0].reports, 3);
+  assert.strictEqual(l[0].hasPrefs, true);
+  assert.ok(l[0].last > 0);
+  env.session.email = 'orang@example.com';
+  assert.throws(() => env.ctx.adminListIds(env.newToken), /Tidak dibenarkan/);
+});
+
+test('adminListIds tidak membocorkan isi data pengguna (alamat Rumah/Kerja)', () => {
+  const env = ownerSetup();
+  env.prefs.appendRow(['g_orangLain12345', '{"t":1,"name":"Bob","places":{"home":{"title":"RumahRahsiaBob","lat":3,"lng":101}}}', new Date(env.clock.now)]);
+  const out = JSON.stringify(env.ctx.adminListIds(env.newToken));
+  assert.ok(!/RumahRahsiaBob/.test(out));
+  assert.ok(/g_orangLain12345/.test(out));
+});
+
+test('adminListIds tidak menyenaraikan ID semasa pemilik', () => {
+  const env = ownerSetup();
+  env.stats.appendRow([env.newId, 'Ali', 0, 0, 0, new Date(env.clock.now), new Date(env.clock.now)]);
+  assert.ok(!env.ctx.adminListIds(env.newToken).some(x => x.id === env.newId));
+});
+
+test('adminMoveData: data ID lama menggantikan baris ID baharu (walaupun baris baharu lebih baru), mata digabung, ID lama kosong', () => {
+  const env = ownerSetup();
+  env.stats.appendRow([env.newId, '', 0, 0, 0, new Date(env.clock.now), new Date(env.clock.now)]);
+  env.prefs.appendRow([env.newId, '{"t":99,"name":"Pemandu"}', new Date(env.clock.now)]);   // lebih baru daripada baris lama
+  const r = env.ctx.adminMoveData(env.newToken, env.oldId);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.points, 41);
+  const st = env.stats.data();
+  assert.strictEqual(st.length, 1);
+  assert.strictEqual(st[0][0], env.newId);
+  assert.strictEqual(st[0][1], 'Ali');
+  assert.strictEqual(JSON.stringify([st[0][2], st[0][3], st[0][4]]), JSON.stringify([3, 2, 1]));
+  const pf = env.prefs.data();
+  assert.strictEqual(pf.length, 1);
+  assert.strictEqual(pf[0][0], env.newId);
+  assert.match(String(pf[0][1]), /"name":"Ali"/);
+});
+
+test('adminMoveData: ID baharu belum ada baris sama sekali — baris lama dinamakan semula', () => {
+  const env = ownerSetup();
+  env.ctx.adminMoveData(env.newToken, env.oldId);
+  assert.strictEqual(JSON.stringify(env.stats.data().map(x => x[0])), JSON.stringify([env.newId]));
+  assert.strictEqual(JSON.stringify(env.prefs.data().map(x => x[0])), JSON.stringify([env.newId]));
+});
+
+test('adminMoveData: bukan pemilik ditolak, data tidak berubah', () => {
+  const env = ownerSetup();
+  env.session.email = 'orang@example.com';
+  assert.throws(() => env.ctx.adminMoveData(env.newToken, env.oldId), /Tidak dibenarkan/);
+  assert.strictEqual(env.stats.data()[0][0], env.oldId);
+});
+
+test('adminMoveData: ID tidak sah, ID sendiri, ID tanpa data ditolak', () => {
+  const env = ownerSetup();
+  assert.throws(() => env.ctx.adminMoveData(env.newToken, 'bukan-id'), /ID pengguna tidak sah/);
+  assert.throws(() => env.ctx.adminMoveData(env.newToken, env.newId), /ID pengguna tidak sah/);
+  assert.throws(() => env.ctx.adminMoveData(env.newToken, 'g_tiadaData123456'), /Tiada data untuk dipulihkan/);
+  assert.strictEqual(env.stats.data()[0][0], env.oldId);
+});

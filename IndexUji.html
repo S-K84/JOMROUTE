@@ -1866,6 +1866,7 @@ const EN = {
   // Pentadbir
   'Tersimpan': 'Saved', 'Anda sudah mencadang kamera di sini.': 'You have already suggested a camera here.', 'Senarai cadangan penuh. Cuba lagi nanti.': 'The suggestion list is full. Try again later.', 'Cadangan tidak dijumpai.': 'Suggestion not found.',
   '📷 Cadang kamera di sini': '📷 Suggest a camera here', 'Cadangan kamera dihantar. Pemilik akan menyemaknya. Terima kasih! 🙏': 'Camera suggestion sent. The owner will review it. Thank you! 🙏', 'Seseorang sudah mencadang kamera di sini. Cadangan anda ditambah. Terima kasih!': 'Someone already suggested a camera here. Yours was added. Thank you!', 'Cadangan kamera': 'Camera suggestions', 'Tiada cadangan kamera.': 'No camera suggestions.', '📋 Salin CSV': '📋 Copy CSV', '📋 Baris CSV disalin. Tampal dalam data/kamera-tambahan.csv.': '📋 CSV line copied. Paste it into data/kamera-tambahan.csv.', '✅ Selesai (buang)': '✅ Done (remove)', 'Cadangan dibuang.': 'Suggestion removed.',
+  'Pindah data dari ID lama': 'Move data from an old ID', 'Google menukar ID akaun anda setiap ~30 hari. Jika nama, Terkini atau mata anda hilang, cari ID lama anda di sini dan pindahkan ke akaun ini.': 'Google changes your account ID about every 30 days. If your name, Recent places or points are gone, find your old ID here and move it to this account.', '🔎 Cari ID lama': '🔎 Find old ID', 'Tiada ID lain yang ada data.': 'No other IDs have data.', '⬇️ Pindah ke akaun ini': '⬇️ Move to this account',
   'Kuota (global)': 'Quota (global)', 'Laporan aktif terkini': 'Latest active reports', 'Pengguna disekat': 'Blocked users',
   'Pengguna aktif (5 min)': 'Active users (5 min)', 'Pengguna (1 jam)': 'Users (1 hour)', 'Laporan aktif': 'Active reports',
   'Laporan (24 jam)': 'Reports (24 h)', 'Perkongsian langsung': 'Live shares', '🗺️ Lihat': '🗺️ View', '🗑️ Padam': '🗑️ Delete',
@@ -1982,6 +1983,7 @@ const EN = {
 };
 // Corak untuk teks bernombor / berstruktur. Fungsi menerima padanan; tr() menterjemah bahagian dalam.
 const EN_RULES = [
+  [/^(\d+) mata · (\d+) laporan · (.+)$/, m => m[1] + ' points · ' + m[2] + ' reports · ' + tr(m[3])],
   [/^🙏 (\d+) pemandu berterima kasih atas laporan anda \(\+(\d+) mata\)$/,
     m => '🙏 ' + m[1] + ' drivers thanked you for your reports (+' + m[2] + ' points)'],
   [/^⚠️ (\d+) kemalangan(?: · (.+))?$/, m => '⚠️ ' + m[1] + ' accident' + (m[1] === '1' ? '' : 's') + (m[2] ? ' · ' + tr(m[2]) : '')],
@@ -5559,8 +5561,29 @@ function renderAdmin(d) {
     <div class="sec-title">Laporan aktif terkini</div>${reps}
     <div class="sec-title">Cadangan kamera</div>${cams}
     <div class="sec-title">Pengguna disekat</div>${banned}
+    <div class="sec-title">Pindah data dari ID lama</div>
+    <p class="pop-muted" style="margin:0 0 8px">Google menukar ID akaun anda setiap ~30 hari. Jika nama, Terkini atau mata anda hilang, cari ID lama anda di sini dan pindahkan ke akaun ini.</p>
+    <div id="admIds"><div class="adm-act"><button data-adm="ids">🔎 Cari ID lama</button></div></div>
     <p class="pop-muted" style="margin-top:14px">Menyekat pengguna memadam semua laporan aktifnya dan menghalang akaun Google itu
       daripada menggunakan JomRoute.</p>`;
+}
+/** Pemilik: senarai ID lain yang ada data (nama, mata, laporan, masa) untuk dipilih sebagai ID lama sendiri. */
+async function loadAdminIds(b) {
+  b.disabled = true;
+  try { renderAdminIds(await call('adminListIds', token)); }
+  catch (e) { b.disabled = false; toast(isNetErr(e) ? '📵 Tiada liputan.' : (e.message || String(e))); }
+}
+function renderAdminIds(l) {
+  $('admIds').innerHTML = (Array.isArray(l) ? l : []).map(x => `<div class="adm-row"><div class="t">👤 ${esc(x.name || 'Tanpa Nama')}</div>
+    <div class="m">${Number(x.points) || 0} mata · ${Number(x.reports) || 0} laporan · ${x.last ? ago(Number(x.last)) : '—'} · ${esc(String(x.id).slice(0, 10))}…</div>
+    <div class="adm-act"><button class="warn" data-adm="move" data-id="${esc(x.id)}">⬇️ Pindah ke akaun ini</button></div></div>`).join('')
+    || '<div class="hint">Tiada ID lain yang ada data.</div>';
+}
+/** Muat semula tetapan dari server serta-merta (selepas data dipindah ke ID ini), mengatasi tarikh simpanan telefon. */
+async function reloadPrefsNow() {
+  const p = await call('loadPrefs', token);
+  store.del('jk_prefs_t');
+  applyPrefs(p);
 }
 const QUOTA_LABEL = { G_maps: '🗺️ Google Maps (laluan & alamat)', G_recheck: '⚡ Semakan laluan lebih pantas',
   G_report: '⚠️ Laporan', G_photon: '🔍 Carian tempat (Photon)', G_overpass: '⛽ Cari sepanjang laluan (Overpass)',
@@ -5575,6 +5598,7 @@ $('adminBody').addEventListener('click', async e => {
     if (x) { $('adminSheet').classList.remove('open'); state.follow = false; map.setView([x.lat, x.lng], 17); }
     return;
   }
+  if (act === 'ids') { loadAdminIds(b); return; }
   if (act === 'cview' || act === 'ccopy') {
     const x = (state.admin.camSug || []).find(y => y.id === id); if (!x) return;
     if (act === 'cview') { $('adminSheet').classList.remove('open'); state.follow = false; map.setView([x.lat, x.lng], 18); return; }
@@ -5596,6 +5620,12 @@ $('adminBody').addEventListener('click', async e => {
     else if (act === 'cremove') { await call('adminRemoveCamera', token, id); toast('🗑️ Kamera dibuang. Pengguna dapat kemas kini dalam beberapa minit.'); }
     else if (act === 'cdone') { await call('adminResolveCamera', token, id); toast('Cadangan dibuang.'); }
     else if (act === 'unban') { await call('adminBan', token, id, false); toast('Pengguna dinyahsekat.'); }
+    else if (act === 'move') {
+      const r = await call('adminMoveData', token, id);
+      try { await reloadPrefsNow(); } catch (err) { /* data sudah dipindah; dimuat semula pada buka seterusnya */ }
+      toast('✅ Data anda dipulihkan · ' + (Number(r && r.points) || 0) + ' mata');
+      state.profile = null; loadProfile();
+    }
     refresh(); loadAdmin();
   } catch (err) { b.disabled = false; toast(isNetErr(err) ? '📵 Tiada liputan.' : (err.message || String(err))); }
 });
