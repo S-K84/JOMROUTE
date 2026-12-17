@@ -1367,6 +1367,41 @@ for (const file of FILES) test(`${file}: carian nama memaparkan "Tempat tambahan
   } finally { await close(); }
 });
 
+// ---- Carian nama: Photon dari telefon bila server tiada hasil yang mengandungi semua perkataan (17 Dis 2026: "watson kuantan" hanya dapat alamat Google)
+for (const file of ['IndexUji.html']) test(`${file}: carian nama — Photon dari telefon bila server tiada padanan penuh; tidak dipanggil bila ada; gagal = hasil server kekal`, async () => {
+  const { page, errors, close } = await open(file);
+  try {
+    let hits = 0, mode = 'ok';
+    const feat = (name, street, lat, lng, id) => ({ properties: { osm_type: 'N', osm_id: id, name, street, city: 'Kuantan', state: 'Pahang' }, geometry: { coordinates: [lng, lat] } });
+    await page.route('https://photon.komoot.io/**', route => {
+      hits++;
+      if (mode === 'fail') return route.abort();
+      route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ features: [feat('Watsons', 'Lorong Tun Ismail 5', 3.8108874, 103.3242007, 1), feat('Watsons', 'Jalan Pandan Damai 3', 3.7697551, 103.2316921, 2)] }) });
+    });
+    const alamat = [{ title: 'Unit G49 & G50 Ground Floor', sub: 'Kuantan Parade, Jalan Sehala', lat: 3.8200, lng: 103.3300, src: 'alamat' }];
+    const run = async (q, res) => page.evaluate(async ([q, res]) => {
+      const w = ms => new Promise(x => setTimeout(x, ms));
+      setMe({ lat: 3.8, lng: 103.33, heading: 0, speed: 0, t: Date.now() }); openSearch('go');
+      tempatP = Promise.resolve(null); window.__override = { searchPlaces: () => res };
+      $('q').value = q; await doSearch(); await w(500);
+      return $('searchBody').textContent;
+    }, [q, res]);
+    const ada = await run('watson kuantan', alamat);
+    assert.equal(hits, 1);
+    assert.match(ada, /Watsons[\s\S]*Lorong Tun Ismail 5[\s\S]*Watsons[\s\S]*Jalan Pandan Damai 3/);   // dekat dahulu
+    assert.ok(ada.indexOf('Watsons') < ada.indexOf('Unit G49'));                                       // padanan penuh mendahului alamat
+    assert.doesNotMatch(ada, /tampal di sini/);                                                           // ada padanan penuh: petua tidak perlu
+    hits = 0;
+    const penuh = await run('watson kuantan', [{ title: 'Watsons', sub: 'Kuantan', lat: 3.81, lng: 103.33, src: 'osm' }]);
+    assert.equal(hits, 0); assert.match(penuh, /Watsons/);                                                // server sudah ada padanan penuh: Photon tidak ditanya
+    mode = 'fail'; hits = 0;
+    const gagal = await run('watson kuantan', alamat);
+    assert.equal(hits, 1); assert.match(gagal, /Unit G49/); assert.match(gagal, /tampal di sini/);     // Photon gagal: hasil server + petua kekal
+    assert.deepStrictEqual(errors.filter(e => !/photon\.komoot\.io|ERR_FAILED|Failed to load resource/i.test(e)), []);
+  } finally { await close(); }
+});
+
 // ---- Panel pentadbir: "Buang kamera ini" hanya pada laporan kamera tiada (saluran uji)
 for (const file of FILES) test(`${file}: panel pentadbir — Buang kamera ini hanya pada laporan "tiada"; tekan dua kali memanggil adminRemoveCamera`, async () => {
   const { page, errors, close } = await open(file);
