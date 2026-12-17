@@ -2593,7 +2593,7 @@ function photonPhone(q, me) {
     .catch(e => { window.__phone = { err: String((e && e.message) || e).slice(0, 40), ms: Date.now() - t0 }; return null; })
     .finally(() => clearTimeout(tm));
 }
-const MAPS_TIP = '<div class="hint\" style="padding:8px 4px; text-align:left; font-size:14px">💡 Cari tempat itu di Google Maps, tekan Kongsi → Salin pautan, kemudian tampal di sini.</div>';
+const MAPS_TIP = '<div class="hint" style="padding:8px 4px; text-align:left; font-size:14px">💡 Cari tempat itu di Google Maps, tekan Kongsi → Salin pautan, kemudian tampal di sini.</div>';
 async function doSearch() {
   const q = $('q').value.trim(); if (!q) { renderSuggestions(); return; }
   const box = $('searchBody'), req = state.searchReq = (state.searchReq || 0) + 1;
