@@ -1368,7 +1368,7 @@ for (const file of FILES) test(`${file}: carian nama memaparkan "Tempat tambahan
 });
 
 // ---- Carian nama: Photon dari telefon bila server tiada hasil yang mengandungi semua perkataan (17 Dis 2026: "watson kuantan" hanya dapat alamat Google)
-for (const file of ['IndexUji.html']) test(`${file}: carian nama — Photon dari telefon bila server tiada padanan penuh; tidak dipanggil bila ada; gagal = hasil server kekal`, async () => {
+for (const file of FILES) test(`${file}: carian nama — Photon dari telefon bila server tiada padanan penuh; tidak dipanggil bila ada; gagal = hasil server kekal`, async () => {
   const { page, errors, close } = await open(file);
   try {
     let hits = 0, mode = 'ok';
