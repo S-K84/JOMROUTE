@@ -44,3 +44,14 @@ test('docs/data/tempat-tambahan.csv wujud, dan semua baris datanya sah (lat,lng,
   const c = {}; vm.runInNewContext(fn(clientScript('Index.html'), 'parseTempat') + ';this.parse = parseTempat;', c);
   assert.strictEqual(c.parse(text).length, lines.length, 'ada baris data yang ditolak (lat/lng terbalik atau tiada nama)');
 });
+
+// Baris sebenar pemilik (17 Dis 2026): "farmasi alpro" di Kuantan tiada dalam Photon, jadi mesti dijumpai daripada CSV ini.
+for (const file of ['Index.html', 'IndexUji.html']) {
+  test(`${file}: CSV sebenar — Alpro Jalan Beserah dijumpai dengan carian biasa`, () => {
+    const src = clientScript(file), c = {};
+    vm.runInNewContext([fn(src, 'dist'), fn(src, 'parseTempat'), fn(src, 'matchTempat')].join('\n') + ';this.parse = parseTempat; this.match = matchTempat;', c);
+    const list = c.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'data', 'tempat-tambahan.csv'), 'utf8'));
+    for (const q of ['farmasi alpro', 'alpro pharmacy', 'alpro beserah', 'alpro kuantan'])
+      assert.deepStrictEqual(plain(c.match(list, q, []).map(p => [p.lat, p.lng])), [[3.834932, 103.341871]], q);
+  });
+}

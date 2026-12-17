@@ -4,3 +4,4 @@
 # Baris bermula # diabaikan. Baris rosak atau koordinat di luar Malaysia (cth. lat dan lng tertukar) dibuang senyap oleh app.
 # Selepas mengubah fail ini: merge PR. Fail terus dihidang oleh GitHub Pages (~1 minit); tiada tugas bulanan, tiada deploy Apps Script.
 # 3.80770,103.32600,Farmasi Alpro Jalan Beserah
+3.834932,103.341871,Farmasi Alpro Pharmacy Jalan Beserah Kuantan
