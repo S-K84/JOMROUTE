@@ -1,0 +1,6 @@
+# Tempat tambahan oleh pemilik: klinik, farmasi, pejabat dan lain-lain yang tiada dalam OSM (Photon). Dicari mengikut nama dalam kotak carian.
+# Satu tempat setiap baris: lat,lng,nama   (contoh di bawah, buang # untuk guna). Nama boleh ada koma.
+# Cara dapat koordinat: Google Maps -> tekan lama pada tempat itu -> salin dua nombor di atas (cth. 3.80770, 103.32600). Letak lat dahulu, lng kemudian.
+# Baris bermula # diabaikan. Baris rosak atau koordinat di luar Malaysia (cth. lat dan lng tertukar) dibuang senyap oleh app.
+# Selepas mengubah fail ini: merge PR. Fail terus dihidang oleh GitHub Pages (~1 minit); tiada tugas bulanan, tiada deploy Apps Script.
+# 3.80770,103.32600,Farmasi Alpro Jalan Beserah
