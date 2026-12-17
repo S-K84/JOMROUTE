@@ -4136,9 +4136,11 @@ function onNavTick() {
   state.driftCount = drifting ? (state.driftCount || 0) + 1 : 0; state.prevOff = loc.off;
   document.getElementById('navTop').classList.toggle('off', loc.off > 30 && (me.speed || 0) > 5);   // banner lama tidak lagi betul
   const wantRr = state.offCount >= 2 || wrongWay || state.driftCount >= 2;
-  if (wantRr && Date.now() - state.lastReroute <= 10000) state.rrWait = (state.rrWait || 0) + 1;   // diagnostik: bacaan yang ditahan jeda
-  if (wantRr && Date.now() - state.lastReroute > 10000) {   // kiraan semula ~2 s; jeda 10 s (dahulu 20 s)
+  const rrGap = rerouteGapMs(state.rrTimes, Date.now());   // 10 s; 20 s bila sudah 3 kiraan semula dalam 60 s (jimat kuota Maps)
+  if (wantRr && Date.now() - state.lastReroute <= rrGap) state.rrWait = (state.rrWait || 0) + 1;   // diagnostik: bacaan yang ditahan jeda
+  if (wantRr && Date.now() - state.lastReroute > rrGap) {   // kiraan semula ~2 s
     state.lastReroute = Date.now();
+    state.rrTimes = (state.rrTimes || []).filter(t => Date.now() - t < 60000).concat(Date.now());
     if (offline) {
       toast('📵 Anda di luar laluan. Kembali ke garisan biru — laluan baharu dikira bila ada liputan.');
     } else {
@@ -4195,6 +4197,11 @@ function checkJams(r, along) {
   const red = jam.lvl > 1, sd = d >= 50 ? sayDist(d) : '';
   toast(`${red ? '🔴 Kesesakan' : '🟠 Trafik perlahan'} ${d >= 50 ? 'dalam ' + fmtDist(d) : 'di kawasan ini'}`, true);
   speak(VOICE[voiceLang][red ? 'jam' : 'slow'](sd), 'hazard');
+}
+
+/** Jeda antara kiraan semula: 10 s; 20 s bila pemandu mengabaikan laluan (3 kiraan semula dalam 60 s) supaya kuota Google Maps tidak habis. */
+function rerouteGapMs(times, now) {
+  return (times || []).filter(t => now - t < 60000).length >= 3 ? 20000 : 10000;
 }
 
 /** Mulakan semula kedudukan navigasi pada laluan baharu (laluan bermula di kedudukan semasa). */
