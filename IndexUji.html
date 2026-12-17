@@ -1683,7 +1683,7 @@ const EN = {
   'JomRoute tidak dapat melihat lokasi anda. Hidupkan semula dalam tetapan telefon.':
     'JomRoute cannot see your location. Turn it back on in your phone settings.',
   'Ke mana?': 'Where to?', 'Menu': 'Menu', 'Lapor': 'Report', 'Laporkan': 'Report', 'Suara': 'Voice', 'Kelajuan': 'Speed',
-  'Kompas: pusat ke lokasi / tukar arah peta': 'Compass: recentre / change map direction', 'Kembali': 'Back', 'Tutup': 'Close',
+  'Kompas: pusat ke lokasi / tukar arah peta': 'Compass: recentre / change map direction', 'Kembali': 'Back', 'Tutup': 'Close', 'Tempat tambahan': 'Added place',
   'Kembangkan / kecilkan': 'Expand / collapse', 'Terkini': 'Recent', 'Rumah': 'Home', 'Kerja': 'Work', 'Kegemaran': 'Favourites',
   'Tetapkan lokasi': 'Set location', 'Tetapkan': 'Set', 'Destinasi': 'Destination', 'Destinasi yang anda tuju akan muncul di sini.':
     'Destinations you go to will appear here.', 'Mula': 'Go', 'Pulang ke rumah?': 'Heading home?', 'Ke tempat kerja?': 'Going to work?', 'Navigasi terus dengan laluan disyorkan': 'Start navigation on the recommended route', 'Cadangan perjalanan': 'Trip suggestions', 'Pagi: ke tempat kerja': 'Morning: to work', 'petang: pulang ke rumah': 'evening: heading home', 'Isnin–Jumaat. Bila anda buka aplikasi pukul 6–10 pagi atau 4–9 petang, JomRoute bertanya sekali sehari. Simpan Rumah & Kerja dahulu.': 'Monday–Friday. When you open the app between 6–10 am or 4–9 pm, JomRoute asks once a day. Save Home & Work first.', 'Kongsi': 'Share', 'Kongsi ke WhatsApp': 'Share to WhatsApp',
@@ -2549,6 +2549,21 @@ function rankPlaces(q, res, me) {
     words.every(w => (p.title + ' ' + p.sub).toLowerCase().includes(w)) ? 0 : 1, dist(me, p)];
   return res.map((p, i) => ({ p, i, k: key(p) })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.i - b.i).map(x => x.p);
 }
+/** Tempat tambahan pemilik (docs/data/tempat-tambahan.csv, baris "lat,lng,nama"; nama boleh ada koma). Baris kosong/#/rosak dibuang, begitu juga
+ *  koordinat di luar rantau (lat 0-9, lng 95-120: menangkap lat dan lng yang tertukar). */
+function parseTempat(text) {
+  return String(text || '').split(/\r?\n/).map(line => {
+    const m = line.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(.+)$/);
+    const lat = m && Number(m[1]), lng = m && Number(m[2]), title = m && m[3].trim().replace(/^"(.*)"$/, '$1').trim().slice(0, 80);
+    return m && title && lat >= 0 && lat <= 9 && lng >= 95 && lng <= 120 ? { title, sub: 'Tempat tambahan', lat, lng, src: 'tambahan' } : null;
+  }).filter(Boolean);
+}
+/** Tempat tambahan yang namanya mengandungi SEMUA perkataan carian (>= 3 huruf); maks 5; yang < 150 m dari hasil sedia ada dilangkau. */
+function matchTempat(list, q, res) {
+  const words = String(q).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+  if (!words.length || !Array.isArray(list)) return [];
+  return list.filter(p => words.every(w => p.title.toLowerCase().includes(w)) && !res.some(r => dist(r, p) < 150)).slice(0, 5);
+}
 const MAPS_TIP = '<div class="hint" style="padding:8px 4px; text-align:left; font-size:14px">💡 Cari tempat itu di Google Maps, tekan Kongsi → Salin pautan, kemudian tampal di sini.</div>';
 async function doSearch() {
   const q = $('q').value.trim(); if (!q) { renderSuggestions(); return; }
@@ -2571,7 +2586,9 @@ async function doSearch() {
   box.innerHTML = '<div class="hint">Mencari…</div>';
   try {
     const me = state.me;
-    const res = rankPlaces(q, await call('searchPlaces', token, q, me ? me.lat : null, me ? me.lng : null), me);
+    const tp = orNull(loadTempat(), 2500);   // fail pemilik dimuat serentak dengan carian server; gagal = senyap
+    const raw = await call('searchPlaces', token, q, me ? me.lat : null, me ? me.lng : null);
+    const res = rankPlaces(q, matchTempat(await tp, q, raw).concat(raw), me);
     if (stale()) return;
     const rows = res.map(pl => placeRow(pl, ICON.pin, 'pick', me ? fmtDist(dist(me, pl)) : '', true)).join('');
     box.innerHTML = res.length
@@ -4944,6 +4961,19 @@ function speedAt(intervals, along) {
 // oleh .github/workflows/titik-bulanan.yml. Pertanyaan Overpass dari telefon tidak boleh diharap (13 Nov 2026: 5 pelayan tamat
 // masa), jadi fail ini dibaca dahulu dan Overpass hanya sandaran (fail belum ada / tidak dapat dimuat).
 const TITIK_URL = 'https:\/\/s-k84.github.io/JOMROUTE/data/titik.json';
+const TEMPAT_URL = 'https:\/\/s-k84.github.io/JOMROUTE/data/tempat-tambahan.csv';
+let tempatP = null, tempatFailAt = 0;
+/** Muat tempat tambahan pemilik sekali. Pulangkan Promise<[{title, lat, lng, ...}]> atau null jika gagal (dicuba semula selepas 5 minit). */
+function loadTempat() {
+  if (tempatP && !(tempatFailAt && Date.now() - tempatFailAt > 300000)) return tempatP;
+  tempatFailAt = 0;
+  if (!window.fetch) return (tempatP = Promise.resolve(null));
+  tempatP = fetch(TEMPAT_URL, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(res => {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.text();
+  }).then(parseTempat).catch(() => { tempatFailAt = Date.now(); return null; });
+  return tempatP;
+}
 let titikP = null, titikFailAt = 0;
 /** Muat fail titik sekali (disimpan dalam ingatan). Pulangkan Promise<{c, s}> atau null jika gagal (dicuba semula selepas 5 minit). */
 function loadTitik() {

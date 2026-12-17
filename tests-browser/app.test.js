@@ -1339,6 +1339,34 @@ for (const file of FILES) test(`${file}: carian nama yang hanya memberi tekaan j
   } finally { await close(); }
 });
 
+// ---- Tempat tambahan pemilik (docs/data/tempat-tambahan.csv): tempat yang tiada dalam OSM dijumpai mengikut nama (17 Dis 2026)
+for (const file of FILES) test(`${file}: carian nama memaparkan "Tempat tambahan" pemilik dahulu; tanpa fail, carian biasa tidak berubah`, async () => {
+  const { page, errors, close } = await open(file);
+  try {
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(x => setTimeout(x, ms));
+      setMe({ lat: 3.8, lng: 103.33, heading: 0, speed: 0, t: Date.now() }); openSearch('go');
+      const run = async (q, res) => {
+        window.__override = { searchPlaces: () => res };
+        $('q').value = q; await doSearch(); await w(300);
+        return $('searchBody').textContent;
+      };
+      const kemaman = [{ title: 'Farmasi Alpro', sub: 'Kemaman', lat: 4.5, lng: 103.42, src: 'osm' }];   // ~78 km (> 50 km: petua allFar); tiada Alpro Kuantan dalam OSM
+      tempatP = Promise.resolve(null);                              // fail tidak dapat dimuat
+      const tanpa = await run('farmasi alpro', kemaman);
+      tempatP = Promise.resolve(parseTempat('3.8077,103.3260,Farmasi Alpro Jalan Beserah'));
+      const dengan = await run('farmasi alpro', kemaman);
+      const lain = await run('klinik gigi', [{ title: 'Klinik Gigi', sub: 'KL', lat: 3.81, lng: 103.33, src: 'osm' }]);
+      return { tanpa, dengan, lain };
+    });
+    assert.doesNotMatch(r.tanpa, /Tempat tambahan/); assert.match(r.tanpa, /Kemaman/); assert.match(r.tanpa, /tampal di sini/);   // petua allFar kekal
+    assert.match(r.dengan, /Farmasi Alpro Jalan Beserah[\s\S]*Kemaman/);                   // tempat pemilik (dekat) dahulu
+    assert.match(r.dengan, /Tempat tambahan/); assert.doesNotMatch(r.dengan, /tampal di sini/);   // ada hasil dekat: petua tidak perlu
+    assert.doesNotMatch(r.lain, /Tempat tambahan/);
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 // ---- Panel pentadbir: "Buang kamera ini" hanya pada laporan kamera tiada (saluran uji)
 for (const file of FILES) test(`${file}: panel pentadbir — Buang kamera ini hanya pada laporan "tiada"; tekan dua kali memanggil adminRemoveCamera`, async () => {
   const { page, errors, close } = await open(file);
