@@ -1728,6 +1728,43 @@ for (const file of ['IndexUji.html']) {   // baris "Skrin:" hanya ada pada versi
   });
 }
 
+// 17 Dis 2026: had kiraan semula berturut-turut (kuota G_maps). Pemandu yang terus mengabaikan laluan mencetuskan satu kiraan
+// semula setiap 10 s (~6 seminit). Selepas 3 dalam 60 s, jeda jadi 20 s. `planRoute` diganti supaya laluan TIDAK berubah
+// (kereta kekal di luar laluan, jadi setiap bacaan GPS mahukan kiraan semula). Jam olok-olok: 1 s bagi setiap bacaan.
+async function ignoreRouteCalls(file, seconds) {
+  const { page, errors, close } = await open(file);
+  try {
+    await startNav(page);
+    const r = await page.evaluate(async seconds => {
+      const real = Date.now.bind(Date); let off = 0; Date.now = () => real() + off;
+      const lat0 = state.me.lat, r0 = state.routes[state.selRoute];
+      const pts = [{ lat: lat0, lng: 101.7 }, { lat: lat0 - 0.0015, lng: 101.7 }];   // laluan ke selatan, kereta ke utara
+      const steps = [{ text: 'Belok kanan', road: 'Jalan Baluk', lat: lat0, lng: 101.7, maneuver: 'turn-right', distM: 166 },
+        { text: 'Destinasi', road: 'Destinasi', lat: pts[1].lat, lng: 101.7, maneuver: '', distM: 0 }];
+      state.routes = [prepRoute(Object.assign({}, r0, { pts, steps }))]; state.selRoute = 0;
+      resetNavRoute(); state.lastReroute = 0;
+      const times = []; planRoute = async () => { times.push(Math.round(off / 1000)); };
+      for (let i = 1; i <= seconds; i++) {
+        off += 1000;
+        setMe({ lat: state.me.lat + 0.000035, lng: 101.7, heading: 0, speed: 14, t: Date.now(), acc: 5 });
+        await new Promise(r => setTimeout(r, 3));
+      }
+      return times;
+    }, seconds);
+    assert.deepStrictEqual(errors, []);
+    return r;
+  } finally { await close(); }
+}
+for (const file of FILES) {
+  test(`${file}: pemandu mengabaikan laluan → selepas 3 kiraan semula dalam 60 s, jeda 20 s (jimat kuota Maps)`, async () => {
+    const times = await ignoreRouteCalls(file, 100);
+    const in60 = times.filter(t => t <= 60).length;
+    assert.ok(in60 >= 3, 'tiga kiraan semula pertama masih pantas (10 s): ' + times);
+    assert.ok(in60 <= 4, 'tidak lebih 4 dalam 60 s (dahulu 6): ' + times);
+    for (let i = 3; i < times.length; i++) assert.ok(times[i] - times[i - 1] >= 20, 'jeda 20 s selepas yang ketiga: ' + times);
+  });
+}
+
 // 3 Dis 2026 (2 rakaman pemilik): laluan belok kanan di persimpangan, kereta terus LURUS 10 m/s. Banner beku ~9 s (toast pada
 // ~70-90 m selepas selekoh) kerana "keluar laluan" perlu > 60 m. Laluan: 90 m ke utara kemudian ke timur; kereta mula 45 m sebelum selekoh.
 async function straightPastTurn(file) {
