@@ -2564,7 +2564,36 @@ function matchTempat(list, q, res) {
   if (!words.length || !Array.isArray(list)) return [];
   return list.filter(p => words.every(w => p.title.toLowerCase().includes(w)) && !res.some(r => dist(r, p) < 150)).slice(0, 5);
 }
-const MAPS_TIP = '<div class="hint" style="padding:8px 4px; text-align:left; font-size:14px">💡 Cari tempat itu di Google Maps, tekan Kongsi → Salin pautan, kemudian tampal di sini.</div>';
+/** Photon (OSM) terus dari telefon, bentuk hasil sama seperti `photonSearch_` di server (17 Dis 2026: server Apps Script sering disekat Photon,
+ *  lalu "watson kuantan" hanya dapat alamat daripada Google walaupun Photon ada 7 Watsons di Kuantan). Satu osm_id sekali sahaja. */
+function parsePhoton(data) {
+  const seen = {};
+  return ((data && data.features) || []).map(f => {
+    const p = (f && f.properties) || {}, c = (f && f.geometry && f.geometry.coordinates) || [];
+    const street = [p.housenumber, p.street].filter(Boolean).join(' '), title = p.name || street;
+    const key = (p.osm_type || '') + (p.osm_id || ''), lat = Number(c[1]), lng = Number(c[0]);
+    if (!title || !(lat >= 0 && lat <= 9 && lng >= 95 && lng <= 120) || (key && seen[key])) return null;
+    if (key) seen[key] = true;
+    return { title: String(title).slice(0, 80), sub: [p.name ? street : '', p.district || p.locality, p.city, p.postcode, p.state].filter(Boolean).join(', ').slice(0, 160),
+      lat, lng, src: 'osm' };
+  }).filter(Boolean);
+}
+/** Tambah hasil Photon selepas hasil sedia ada; yang < 150 m dari hasil sedia ada dilangkau. */
+function addPhoton(base, extra) {
+  return base.concat((extra || []).filter(p => !base.some(r => dist(r, p) < 150)));
+}
+/** Tanya Photon dari telefon (tamat masa 4 s); gagal = null, senyap. Hanya dipanggil bila tiada hasil yang mengandungi semua perkataan carian. */
+function photonPhone(q, me) {
+  const ctl = new AbortController(), t0 = Date.now(), tm = setTimeout(() => ctl.abort(), 4000);
+  const url = 'https:\/\/photon.komoot.io/api/?limit=8&bbox=99.6,0.8,119.3,7.4&q=' + encodeURIComponent(q)
+    + (me ? '&lat=' + me.lat.toFixed(2) + '&lon=' + me.lng.toFixed(2) + '&location_bias_scale=0.3' : '');
+  return fetch(url, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)))
+    .then(d => { const l = parsePhoton(d); window.__phone = { n: l.length, ms: Date.now() - t0 }; return l; })
+    .catch(e => { window.__phone = { err: String((e && e.message) || e).slice(0, 40), ms: Date.now() - t0 }; return null; })
+    .finally(() => clearTimeout(tm));
+}
+const MAPS_TIP = '<div class="hint\" style="padding:8px 4px; text-align:left; font-size:14px">💡 Cari tempat itu di Google Maps, tekan Kongsi → Salin pautan, kemudian tampal di sini.</div>';
 async function doSearch() {
   const q = $('q').value.trim(); if (!q) { renderSuggestions(); return; }
   const box = $('searchBody'), req = state.searchReq = (state.searchReq || 0) + 1;
@@ -2588,7 +2617,9 @@ async function doSearch() {
     const me = state.me;
     const tp = orNull(loadTempat(), 2500);   // fail pemilik dimuat serentak dengan carian server; gagal = senyap
     const raw = await call('searchPlaces', token, q, me ? me.lat : null, me ? me.lng : null);
-    const res = rankPlaces(q, matchTempat(await tp, q, raw).concat(raw), me);
+    let list = matchTempat(await tp, q, raw).concat(raw);
+    if (noFullMatch(q, list)) { list = addPhoton(list, await photonPhone(q, me)); if (stale()) return; }
+    const res = rankPlaces(q, list, me);
     if (stale()) return;
     const rows = res.map(pl => placeRow(pl, ICON.pin, 'pick', me ? fmtDist(dist(me, pl)) : '', true)).join('');
     box.innerHTML = res.length
@@ -3108,6 +3139,7 @@ function showSkrinInfo() {
     ', dpr ' + window.devicePixelRatio + ', fizikal ' + screen.width + lebar +
     (window.__glStat ? ' · jubin vektor: simpanan ' + window.__glStat.hit + ', rangkaian ' + window.__glStat.net + ', gagal ' + window.__glStat.fail + ', dimuat awal ' + window.__glStat.pre : '') +
     ' · ' + geoDiagText() +
+    (window.__phone ? ' · Photon (telefon): ' + (window.__phone.err ? 'gagal ' + window.__phone.err : window.__phone.n + ' hasil') + ' ' + (window.__phone.ms / 1000).toFixed(1) + 's' : '') +
     ' · kira semula: ' + ((window.__rr || []).map(e => clockL(e.t) + ' ' + e.why + ' off=' + e.off + 'm/' + e.lim + 'm acc=' + e.acc + ' ' + e.kmh + 'km/j tunggu=' + e.wait +
       ' jawab=' + (e.ms == null ? '?' : (e.ms / 1000).toFixed(1) + 's')).join(' | ') || 'tiada') +
     (store.get('jk_skrin') ? ' · terpotong/dizum terakhir: ' + store.get('jk_skrin') : '');

@@ -52,7 +52,7 @@ test('klien: hasil carian disusun — sepadan penuh dahulu, tekaan jalan terakhi
   assert.deepStrictEqual(c.f('klinik kesihatan balok', res, me).map(p => p.title),
     ['Klinik Kesihatan Balok', 'Klinik Kesihatan Kuantan', 'Klinik Kesihatan Sungai Ular', 'Balok Kuantan']);
   assert.deepStrictEqual(c.f('klinik', res, null), res);     // tiada lokasi → susunan server
-  assert.match(src, /await call\('searchPlaces'[^\n]*\n\s*const res = rankPlaces\(q, matchTempat\(await tp, q, raw\)\.concat\(raw\), me\)/);   // hasil server (+ tempat tambahan pemilik) disusun
+  assert.match(src, /await call\('searchPlaces'[^\n]*\n\s*let list = matchTempat\(await tp, q, raw\)\.concat\(raw\);[\s\S]*?const res = rankPlaces\(q, list, me\)/);   // hasil server (+ tempat tambahan pemilik, + Photon telefon) disusun
 });
 
 test('hasil Google beralamat Plus Code: nama paparan tidak bermula dengan Plus Code (rakaman iPhone 30 Nov 2026: kad tiba "VMQ8+W8")', () => {
