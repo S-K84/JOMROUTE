@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.17-d';
+const APP_VERSION = '2026.12.20-a';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -887,8 +887,8 @@ function searchPlaces(token, query, lat, lng) {
   if (hit) return JSON.parse(hit);
 
   let out = [];
-  const st = { limited: false };
-  const safeList_ = fn => { try { return fn() || []; } catch (e) { if (/Terlalu banyak/.test(e.message)) st.limited = true; return []; } };
+  const st = { limited: false, failed: false };
+  const safeList_ = fn => { try { return fn() || []; } catch (e) { if (/Terlalu banyak/.test(e.message)) st.limited = true; else st.failed = true; return []; } };
   const key = PropertiesService.getScriptProperties().getProperty('PLACES_API_KEY');
   if (key) out = out.concat(safeList_(() => placesSearch_(key, query, near)));
   // Alamat bernombor / berposkod → Google dahulu: OSM (Photon) jarang ada nombor rumah di Malaysia,
@@ -905,7 +905,8 @@ function searchPlaces(token, query, lat, lng) {
   }
   out = dedupePlaces_(out).slice(0, 8);
   if (!out.length && st.limited) throw new Error('Terlalu banyak permintaan. Cuba lagi nanti.');
-  if (!st.limited) try { cache.put(ck, JSON.stringify(out), 3600); } catch (e) { /* abaikan */ }
+  // Hasil separuh (had kadar, atau Photon/Google gagal) TIDAK dicache: kalau tidak, semua pengguna dapat hasil buruk itu sejam
+  if (!st.limited && !st.failed) try { cache.put(ck, JSON.stringify(out), 3600); } catch (e) { /* abaikan */ }
   return out;
 }
 
@@ -950,7 +951,8 @@ function photonSearch_(query, near) {
   let url = 'https://photon.komoot.io/api/?limit=8&bbox=99.6,0.8,119.3,7.4&q=' + encodeURIComponent(query);
   if (near) url += '&lat=' + near.lat.toFixed(2) + '&lon=' + near.lng.toFixed(2) + '&location_bias_scale=0.3';
   const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: false });
-  if (res.getResponseCode() !== 200) return [];
+  // Bukan 200 = gagal (bukan "tiada hasil"): lempar supaya searchPlaces tahu hasilnya tidak lengkap dan tidak menyimpannya dalam cache
+  if (res.getResponseCode() !== 200) throw new Error('Photon HTTP ' + res.getResponseCode());
   const data = JSON.parse(res.getContentText());
   return (data.features || []).map(f => {
     const p = f.properties || {}, c = (f.geometry && f.geometry.coordinates) || [];
