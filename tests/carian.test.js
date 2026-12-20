@@ -87,3 +87,45 @@ for (const file of ['Index.html', 'IndexUji.html']) test(file + ': klien: petua 
   assert.strictEqual(c.f([], me), false);                 // tiada hasil → mesej lain
   assert.match(src, /noFullMatch\(q, res\) \|\| allFar\(res, me\)\) \? MAPS_TIP/);
 });
+
+// 20 Dis 2026 (semakan kod): bila Photon gagal (bukan 200, atau ralat rangkaian), `searchPlaces` tetap menyimpan hasil
+// yang tinggal (cth. alamat Google sahaja) dalam cache 1 jam, jadi semua pengguna yang mencari perkara sama mendapat
+// hasil buruk itu sejam walaupun Photon sudah pulih (cth. "watson kuantan" hanya memaparkan satu alamat).
+const photonDown = mode => {
+  const st = { down: true, photon: 0 }, calls = { n: 0 };
+  const features = [{ properties: { name: 'Watsons Kuantan Parade', city: 'Kuantan' }, geometry: { coordinates: [103.33, 3.81] } }];
+  const base = fx(features, 'Unit G49 Kuantan Parade', calls);
+  base.UrlFetchApp = { fetch: () => {
+    st.photon++;
+    if (st.down && mode === 'throw') throw new Error('Address unavailable');
+    if (st.down) return { getResponseCode: () => 503, getContentText: () => '' };
+    return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ features }) };
+  } };
+  return { st, calls, base };
+};
+
+for (const mode of ['503', 'throw']) {
+  test(`Photon gagal (${mode}) → hasil separuh TIDAK disimpan dalam cache; carian seterusnya cuba Photon semula`, () => {
+    const { st, calls, base } = photonDown(mode), { ctx } = loadCode(base);
+    const r1 = ctx.searchPlaces('g_A', 'watson kuantan', 3.86, 103.37);
+    assert.ok(!r1.some(p => /Watsons/.test(p.title)), 'Photon turun: hanya hasil Google');
+    st.down = false;                                          // Photon pulih
+    const r2 = ctx.searchPlaces('g_A', 'watson kuantan', 3.86, 103.37);
+    assert.ok(r2.some(p => /Watsons/.test(p.title)), 'carian kedua mesti menanya Photon semula, bukan membaca cache buruk');
+    const r3 = ctx.searchPlaces('g_A', 'watson kuantan', 3.86, 103.37);
+    const before = st.photon;
+    ctx.searchPlaces('g_A', 'watson kuantan', 3.86, 103.37);
+    assert.strictEqual(st.photon, before, 'hasil penuh (Photon berjaya) tetap dicache');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(r3)), JSON.parse(JSON.stringify(r2)));
+  });
+}
+
+test('Photon berjaya tetapi kosong (200, 0 hasil) → tetap dicache (bukan kegagalan)', () => {
+  const st = { photon: 0 }, calls = { n: 0 }, base = fx([], 'Tempat Entah', calls);
+  base.UrlFetchApp = { fetch: () => { st.photon++; return { getResponseCode: () => 200, getContentText: () => '{"features":[]}' }; } };
+  const { ctx } = loadCode(base);
+  ctx.searchPlaces('g_A', 'tempat entah', 3.86, 103.37);
+  const n = st.photon;
+  ctx.searchPlaces('g_A', 'tempat entah', 3.86, 103.37);
+  assert.strictEqual(st.photon, n);
+});
