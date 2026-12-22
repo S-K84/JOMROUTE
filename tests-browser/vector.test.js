@@ -371,8 +371,8 @@ const tiltState = page => page.evaluate(() => {
   return { pitch: ml.getPitch(), padTop: ml.getPadding().top, h: h, carY: p.y / h };
 });
 
-test('vektor: navigasi condong 45° dan kereta ~18% di bawah tengah; rata semula selepas navigasi tamat', async () => {
-  const { page, errors, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: vektor: navigasi condong 45° dan kereta ~18% di bawah tengah; rata semula selepas navigasi tamat`, async () => {
+  const { page, errors, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     await driveNav(page);
@@ -387,8 +387,8 @@ test('vektor: navigasi condong 45° dan kereta ~18% di bawah tengah; rata semula
   } finally { await close(); }
 });
 
-test('vektor: fitBounds (paparan laluan penuh) sentiasa rata walaupun peta sedang condong', async () => {
-  const { page, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: vektor: fitBounds (paparan laluan penuh) sentiasa rata walaupun peta sedang condong`, async () => {
+  const { page, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     await driveNav(page);
@@ -400,8 +400,8 @@ test('vektor: fitBounds (paparan laluan penuh) sentiasa rata walaupun peta sedan
   } finally { await close(); }
 });
 
-test('vektor: suis "Peta condong" dimatikan → navigasi kekal rata, kereta tidak dianjak', async () => {
-  const { page, close } = await open('IndexUji.html', null, { vector: true });
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: vektor: suis "Peta condong" dimatikan → navigasi kekal rata, kereta tidak dianjak`, async () => {
+  const { page, close } = await open(file, null, { vector: true });
   try {
     await ready(page);
     await driveNav(page, { tilt: false });
@@ -412,8 +412,8 @@ test('vektor: suis "Peta condong" dimatikan → navigasi kekal rata, kereta tida
   } finally { await close(); }
 });
 
-test('Tetapan > Paparan peta: suis "Peta condong semasa navigasi" ada pada peta vektor (lalai hidup), tiada pada peta lama', async () => {
-  const v = await open('IndexUji.html', null, { vector: true });
+for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: Tetapan > Paparan peta: suis "Peta condong semasa navigasi" ada pada peta vektor (lalai hidup), tiada pada peta lama`, async () => {
+  const v = await open(file, null, { vector: true });
   try {
     await ready(v.page);
     await v.page.evaluate(() => openSet('mapd'));
@@ -424,7 +424,7 @@ test('Tetapan > Paparan peta: suis "Peta condong semasa navigasi" ada pada peta 
     await v.page.click('[data-toggle="tilt"]');
     assert.strictEqual(await v.page.evaluate(() => S.tilt), false);
   } finally { await v.close(); }
-  const r = await open('IndexUji.html');
+  const r = await open(file);
   try {
     await r.page.evaluate(() => openSet('mapd'));
     await r.page.waitForSelector('#setBody', { timeout: 3000 });
