@@ -353,3 +353,81 @@ for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: garis laluan 
     assert.strictEqual(r.kosong, undefined);
   } finally { await close(); }
 });
+
+// ---- Peta condong semasa navigasi (2026.12.22-a, saluran uji sahaja; 45° ialah tekaan, belum diuji di telefon)
+const driveNav = async (page, opts) => page.evaluate(async o => {
+  const w = ms => new Promise(r => setTimeout(r, ms));
+  if (o && o.tilt === false) setS('tilt', false);
+  state.manualLoc = false;
+  setMe({ lat: 3.1, lng: 101.7, heading: 90, speed: 0, t: Date.now() }); await w(50);
+  planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await w(400);
+  startNav(); await w(100);
+  let t = Date.now();
+  for (let i = 0; i < 5; i++) { t += 1000; setMe({ lat: state.me.lat + 0.0003, lng: 101.7, heading: 90, speed: 60, t, acc: 5 }); await w(30); }
+  await w(1000);
+}, opts);
+const tiltState = page => page.evaluate(() => {
+  const ml = map._ml, h = map.getContainer().clientHeight, p = ml.project([state.me.lng, state.me.lat]);
+  return { pitch: ml.getPitch(), padTop: ml.getPadding().top, h: h, carY: p.y / h };
+});
+
+test('vektor: navigasi condong 45° dan kereta ~18% di bawah tengah; rata semula selepas navigasi tamat', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await driveNav(page);
+    const a = await tiltState(page);
+    assert.ok(Math.abs(a.pitch - 45) < 1, 'condong ' + a.pitch);
+    assert.ok(Math.abs(a.carY - 0.68) < 0.03, 'kereta pada ' + a.carY + ' daripada tinggi peta (jangka ~0.68)');
+    await page.evaluate(() => cancelRoute());
+    await page.waitForTimeout(1000);
+    const b = await page.evaluate(() => ({ pitch: map._ml.getPitch(), padTop: map._ml.getPadding().top }));
+    assert.ok(Math.abs(b.pitch) < 0.5 && b.padTop === 0, 'selepas tamat: ' + JSON.stringify(b));
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('vektor: fitBounds (paparan laluan penuh) sentiasa rata walaupun peta sedang condong', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await driveNav(page);
+    assert.ok((await tiltState(page)).pitch > 40);
+    const r = await page.evaluate(() => { map.fitBounds([[3.1, 101.7], [3.2, 101.71]], { padding: [20, 20] });
+      return { pitch: map._ml.getPitch(), padTop: map._ml.getPadding().top }; });
+    assert.ok(Math.abs(r.pitch) < 0.5, 'condong selepas fitBounds ' + r.pitch);
+    assert.ok(r.padTop <= 20, 'padding atas ' + r.padTop);   // hanya padding fitBounds, bukan 2x anjakan kereta
+  } finally { await close(); }
+});
+
+test('vektor: suis "Peta condong" dimatikan → navigasi kekal rata, kereta tidak dianjak', async () => {
+  const { page, close } = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(page);
+    await driveNav(page, { tilt: false });
+    const a = await tiltState(page);
+    assert.ok(Math.abs(a.pitch) < 0.5, 'condong ' + a.pitch);
+    assert.ok(Math.abs(a.carY - 0.5) < 0.2, 'kereta pada ' + a.carY);   // anjakan lama (koordinat), bukan padding
+    assert.strictEqual(a.padTop, 0);
+  } finally { await close(); }
+});
+
+test('Tetapan > Paparan peta: suis "Peta condong semasa navigasi" ada pada peta vektor (lalai hidup), tiada pada peta lama', async () => {
+  const v = await open('IndexUji.html', null, { vector: true });
+  try {
+    await ready(v.page);
+    await v.page.evaluate(() => openSet('mapd'));
+    const sw = '[data-toggle="tilt"] .switch';
+    await v.page.waitForSelector(sw, { timeout: 3000 });
+    assert.ok((await v.page.getAttribute(sw, 'class')).includes('on'), 'lalai mesti hidup');
+    assert.doesNotMatch(await v.page.textContent('#setBody'), /Paparan 3D tidak tersedia/);
+    await v.page.click('[data-toggle="tilt"]');
+    assert.strictEqual(await v.page.evaluate(() => S.tilt), false);
+  } finally { await v.close(); }
+  const r = await open('IndexUji.html');
+  try {
+    await r.page.evaluate(() => openSet('mapd'));
+    await r.page.waitForSelector('#setBody', { timeout: 3000 });
+    assert.strictEqual(await r.page.$('[data-toggle="tilt"]'), null);
+  } finally { await r.close(); }
+});

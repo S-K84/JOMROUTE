@@ -1105,7 +1105,7 @@
   function Map_(id, o) {
     Ev.call(this);
     var self = this, ml = this._ml = new ML.Map({ container: id, style: STYLE, center: [101.6869, 3.139], zoom: 12,
-      attributionControl: false, dragRotate: false, pitchWithRotate: false, maxPitch: 0, touchPitch: false, fadeDuration: 0,
+      attributionControl: false, dragRotate: false, pitchWithRotate: false, maxPitch: 60, touchPitch: false, fadeDuration: 0,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2), transformRequest: vreq });
     ml.touchZoomRotate.disableRotation();
     ml.addControl(new ML.AttributionControl({ compact: true }), 'top-right');
@@ -1188,8 +1188,27 @@
     return this;
   };
   M.panTo = function (c) { return this.setView(c, this.getZoom(), { pan: { duration: 0.25 } }); };
+  // Condong peta (seperti Waze): pitch + padding atas 2×low supaya kereta duduk `low` px di bawah tengah. Animasi 0.6 s sendiri (jumpTo setiap
+  // bingkai), kerana easeTo dihentikan oleh jumpTo dalam setView. Nilai sama diabaikan (followMe dipanggil setiap bacaan GPS).
+  M.setTilt = function (deg, low) {
+    var t = this._tilt || (this._tilt = { deg: 0, low: 0 });
+    if (t.deg === deg && Math.abs(t.low - low) < 1) return this;
+    t.deg = deg; t.low = low;
+    var ml = this._ml, self = this, p0 = ml.getPitch(), pad0 = ml.getPadding().top, t0 = performance.now();
+    cancelAnimationFrame(this._tAnim);
+    var step = function (now) {
+      var k = Math.max(0, Math.min(1, (now - t0) / 600)), e = k * (2 - k);   // k >= 0: cap masa rAF boleh lebih awal daripada t0, dan padding negatif ditolak MapLibre
+      ml.jumpTo({ pitch: p0 + (deg - p0) * e, padding: { top: pad0 + (2 * low - pad0) * e, bottom: 0, left: 0, right: 0 } });
+      if (k < 1) self._tAnim = requestAnimationFrame(step);
+    };
+    this._tAnim = requestAnimationFrame(step);
+    return this;
+  };
   M.fitBounds = function (b, o) {
     o = o || {};
+    // Paparan laluan penuh sentiasa rata: hentikan animasi condong dan ratakan dahulu (followMe mencondongkan semula bila perlu)
+    cancelAnimationFrame(this._tAnim); this._tilt = { deg: 0, low: 0 };
+    this._ml.jumpTo({ pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     var tl = o.paddingTopLeft || [0, 0], br = o.paddingBottomRight || [0, 0], pd = o.padding || [0, 0], bb = new ML.LngLatBounds();
     (b.pts || b).forEach(function (p) { p = ll(p); bb.extend([p.lng, p.lat]); });
     try {
@@ -1425,7 +1444,7 @@ const SETTINGS_DEFAULT = { units: 'km', wake: true, dark: 'auto', autoZoom: true
   repTypes: Object.keys(TYPES), alertTypes: Object.keys(TYPES), alertDist: 600, showSpeedo: true, showUsers: true,
   voiceName: '', voiceMode: 'normal', volume: 1, avoidFerries: false, avoidHighways: false, speedLimit: -1,
   childReminder: false, mood: '🙂', trips: 0, syncPlaces: true, askStill: true, fasterRoute: true, travel: 'car',
-  restRemind: true, rainAlert: true, prayerRemind: true, tripSuggest: true, textSize: 'normal', fuelL100: 7, fuelPrice: 1.99 };
+  restRemind: true, rainAlert: true, prayerRemind: true, tripSuggest: true, textSize: 'normal', fuelL100: 7, fuelPrice: 1.99, tilt: true };
 const S = Object.assign({}, SETTINGS_DEFAULT, getJSON('jk_settings', {}));
 /** Pastikan setiap tetapan bernilai sah (data dari telefon atau server tidak dipercayai bulat-bulat). */
 function validateSettings() {
@@ -1640,6 +1659,8 @@ function autoZoomLevel() {
   state.azWant = null; state.azZoom = want;
   return want;
 }
+const TILT_DEG = 45;   // tekaan, belum diuji di telefon
+const tiltOn = () => !!(map.setTilt && state.navigating && S.tilt);
 /** Letak kereta di tengah peta; semasa navigasi, lebih ke bawah skrin supaya jalan di hadapan lebih banyak kelihatan. */
 function followMe(snap) {
   const me = state.me; if (!me) return;
@@ -1652,9 +1673,13 @@ function followMe(snap) {
     // Anjakan "ke atas skrin" ditukar kepada koordinat peta yang telah diputar
     const land = innerWidth > innerHeight && innerHeight <= 520;
     const d = map.getSize().y * (land ? 0.05 : 0.18), b = mapBearing() * Math.PI / 180;
-    const pt = map.project(target, zoom).add([-d * Math.sin(b), -d * Math.cos(b)]);
-    target = map.unproject(pt, zoom);
-  }
+    if (tiltOn()) map.setTilt(TILT_DEG, d);   // condong: padding atas meletakkan kereta, koordinat TIDAK dianjak
+    else {
+      if (map.setTilt) map.setTilt(0, 0);
+      const pt = map.project(target, zoom).add([-d * Math.sin(b), -d * Math.cos(b)]);
+      target = map.unproject(pt, zoom);
+    }
+  } else if (map.setTilt) map.setTilt(0, 0);
   map.setView(target, zoom, snap || !state.glideMs ? { animate: !snap }
     : { animate: true, pan: { duration: state.glideMs / 1000, easeLinearity: 1 } });   // seiring dengan anak panah
   updateArrow();
@@ -1782,7 +1807,7 @@ const EN = {
   'Paparan dan suara menggunakan bahasa yang sama.': 'Screens and voice use the same language.',
   'Halang skrin kunci semasa navigasi': 'Keep screen on during navigation', 'Mod gelap': 'Dark mode', 'Ikut telefon': 'Follow phone',
   'Malam sahaja (7 mlm – 7 pg)': 'Night only (7 pm – 7 am)', 'Sentiasa': 'Always', 'Tidak pernah': 'Never',
-  'Peta vektor': 'Vector map', '📍 Pusatkan': '📍 Re-center', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
+  'Peta vektor': 'Vector map', 'Peta condong semasa navigasi': 'Tilted map while navigating', 'Jalan di hadapan nampak lebih jauh, seperti Waze': 'Road ahead looks further away, like Waze', '📍 Pusatkan': '📍 Re-center', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
   'Peta vektor tidak dapat dimuat. Peta lama digunakan.': 'The vector map could not load. Using the old map.',
   'Kekalkan utara di atas': 'Keep north up', 'Zum automatik': 'Auto zoom', 'Zum keluar bila laju, zum masuk dekat simpang':
     'Zoom out when fast, zoom in near junctions', 'Ikon kenderaan': 'Vehicle icon', 'Anak panah': 'Arrow', 'Kereta': 'Car',
@@ -1994,9 +2019,9 @@ const EN = {
     'The Google route service in Apps Script has no special taxi or motorcycle mode, so routes are the same. ' +
     'This changes your vehicle icon.',
   ['Warna laluan: 🔴 merah = sesak/kemalangan, 🟠 oren = perlahan (kerja jalan/kenderaan rosak), berdasarkan laporan pengguna. ' +
-    'Lewat keseluruhan dikira dari masa perjalanan Google. Paparan 3D tidak tersedia.']:
+    'Lewat keseluruhan dikira dari masa perjalanan Google.']:
     'Route colours: 🔴 red = jam/accident, 🟠 orange = slow (road works/broken-down vehicle), based on user reports. ' +
-    'Overall delay comes from Google travel times. 3D view is not available.',
+    'Overall delay comes from Google travel times.',
   ['Waze boleh mengawal Spotify dan app lain kerana ia app yang dipasang. ' +
     'Aplikasi web tidak boleh mengawal app lain, jadi butang di bawah hanya membuka app muzik.']:
     'Waze can control Spotify and other apps because it is an installed app. ' +
@@ -2744,7 +2769,7 @@ const CHOICES = {
 const SEGS = { units: [['km', 'km'], ['mi', 'Batu']], voiceLang: [['ms', 'Bahasa Melayu'], ['en', 'English']],
   textSize: [['normal', 'Biasa'], ['large', 'Besar']] };
 const TOGGLE_KEYS = ['wake', 'autoZoom', 'showSpeedo', 'showUsers', 'avoidFerries', 'avoidHighways', 'childReminder',
-  'syncPlaces', 'askStill', 'fasterRoute', 'restRemind', 'rainAlert', 'prayerRemind', 'tripSuggest'];
+  'syncPlaces', 'askStill', 'fasterRoute', 'restRemind', 'rainAlert', 'prayerRemind', 'tripSuggest', 'tilt'];
 const MULTI_KEYS = ['repTypes', 'alertTypes'];
 
 function getVal(k) { return k === 'voiceLang' ? voiceLang : S[k]; }
@@ -2891,13 +2916,14 @@ const PAGES = {
       canRotate ? sRow({ toggle: 'northUp', label: 'Kekalkan utara di atas' }) : '',
       sRow({ toggle: 'autoZoom', label: 'Zum automatik', sub: 'Zum keluar bila laju, zum masuk dekat simpang' }),
       window.__WANT_GL !== undefined ? sRow({ toggle: 'vecMap', label: 'Peta vektor', sub: 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.' }) : '',
+      window.__GL ? sRow({ toggle: 'tilt', label: 'Peta condong semasa navigasi', sub: 'Jalan di hadapan nampak lebih jauh, seperti Waze' }) : '',
       choiceRow('carIcon', 'Ikon kenderaan')]) +
     sec('Maklumat & lapisan peta') +
     list([sRow({ go: 'repTypes', label: 'Laporan', value: S.repTypes.length + ' / ' + Object.keys(TYPES).length }),
       sRow({ toggle: 'showSpeedo', label: 'Meter laju', sub: 'Tunjuk di peta' }),
       sRow({ toggle: 'showUsers', label: 'Tunjuk pengguna lain' })]) +
     note('Warna laluan: 🔴 merah = sesak/kemalangan, 🟠 oren = perlahan (kerja jalan/kenderaan rosak), ' +
-      'berdasarkan laporan pengguna. Lewat keseluruhan dikira dari masa perjalanan Google. Paparan 3D tidak tersedia.') }),
+      'berdasarkan laporan pengguna. Lewat keseluruhan dikira dari masa perjalanan Google.') }),
 
   repTypes: () => ({ title: 'Laporan di peta', html: note('Pilih jenis laporan yang dipaparkan di peta.') + list(typeRows('repTypes')) }),
 
@@ -3203,6 +3229,7 @@ function applySetting(k) {
   if (k === 'units' && state.navigating) renderNav();
   if (k === 'showUsers') { if (S.showUsers) userLayer.addTo(map); else userLayer.remove(); }
   if (k === 'repTypes') drawReports();
+  if (k === 'tilt' && state.follow) followMe(false);
   if (k === 'carIcon') { meMarker.setIcon(meIcon()); updateArrow(); }
   if (k === 'vehicle') setS('carIcon', S.vehicle === 'moto' ? 'moto' : S.carIcon === 'moto' ? 'car' : S.carIcon);
   if (k === 'wake') { if (S.wake) requestWakeLock(); else releaseWakeLock(); }
