@@ -92,7 +92,6 @@ sedia ada. **Catatan baharu ditulis di `KEPUTUSAN.md`**; di sini hanya peraturan
 - Perubahan klien melalui saluran uji dahulu; salin ke `Index.html` hanya selepas pemilik mengesahkan atau memintanya.
 - `IndexUji.html` dan `Index.html` TIDAK semestinya sama: semak `diff` sebelum menyalin. Kod kad lokasi (`2026.12.02-f` hingga
   `-i`) JANGAN disalin ke `Index.html`, dan isu itu sudah diberhentikan.
-- Belum disahkan (24 Dis 2026): naik taraf `2026.12.24-a`/`-b` dalam `IndexUji.html`. Semasa menyalin, tanya sama ada lalai
-  HIDUP untuk semua pengguna.
+- Naik taraf `2026.12.24-a`/`-b` disalin ke app biasa (`-c`, lalai HIDUP) atas permintaan pemilik; belum diuji semasa memandu.
 - Jangan cadangkan Google Places atau suis ujian untuk sandaran peta (B2) melainkan pemilik bertanya.
 - Jangan minta pemilik lebih daripada satu ujian ringkas setiap versi. Jangan ubah kod berdasarkan tekaan; dapatkan diagnostik.

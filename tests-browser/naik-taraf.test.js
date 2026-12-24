@@ -1,4 +1,4 @@
-// Naik taraf 24 Dis 2026 (saluran uji): butang navigasi di bawah, Penglihatan tinggi, peta kurang serabut semasa memandu.
+// Naik taraf 24 Dis 2026 (saluran uji, kemudian app biasa): butang navigasi di bawah, Penglihatan tinggi, peta kurang serabut semasa memandu.
 const test = require('node:test');
 const assert = require('node:assert');
 const { open } = require('./harness');
@@ -11,9 +11,10 @@ const drive = page => page.evaluate(async () => {
   startNav(); await w(300);
 });
 
+for (const FILE of ['Index.html', 'IndexUji.html']) {
 for (const [w, h, big] of [[390, 844, false], [360, 740, false], [390, 844, true], [320, 568, false]]) {
-  test(`navigasi potret ${w}x${h}${big ? ' teks Besar' : ''}: butang dalam satu baris di bawah, tiada bertindih`, async () => {
-    const { page, errors, close } = await open('IndexUji.html', { viewport: { width: w, height: h } });
+  test(`${FILE}: navigasi potret ${w}x${h}${big ? ' teks Besar' : ''}: butang dalam satu baris di bawah, tiada bertindih`, async () => {
+    const { page, errors, close } = await open(FILE, { viewport: { width: w, height: h } });
     try {
       await page.waitForFunction(() => window.__appStarted === true);
       // Peringatan solat ikut jam sebenar: dimatikan supaya ujian susun atur tidak bergantung pada masa CI (gagal di CI 24 Dis 2026)
@@ -52,8 +53,8 @@ for (const [w, h, big] of [[390, 844, false], [360, 740, false], [390, 844, true
   });
 }
 
-test('Penglihatan tinggi: laluan dan kereta ungu; dimatikan = biru semula; tetapan diingat', async () => {
-  const { page, errors, close } = await open('IndexUji.html');
+test(FILE + ': Penglihatan tinggi: laluan dan kereta ungu; dimatikan = biru semula; tetapan diingat', async () => {
+  const { page, errors, close } = await open(FILE);
   try {
     await page.waitForFunction(() => window.__appStarted === true);
     await drive(page);
@@ -74,8 +75,8 @@ test('Penglihatan tinggi: laluan dan kereta ungu; dimatikan = biru semula; tetap
 const bg = page => page.evaluate(() => String(map._ml.getPaintProperty('bg', 'background-color')));
 const lum = c => { const v = c.match(/[\d.]+/g).map(Number); return (0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]) / 255; };
 
-test('vektor Penglihatan tinggi: siang kelabu lembut, malam hampir hitam, dimatikan = warna asal', async () => {
-  const { page, errors, close } = await open('IndexUji.html', null, { vector: true });
+test(FILE + ': vektor Penglihatan tinggi: siang kelabu lembut, malam hampir hitam, dimatikan = warna asal', async () => {
+  const { page, errors, close } = await open(FILE, null, { vector: true });
   try {
     await page.waitForFunction(() => window.__glReady === true, null, { timeout: 15000 });
     await page.evaluate(() => setS('dark', 'never'));
@@ -90,8 +91,8 @@ test('vektor Penglihatan tinggi: siang kelabu lembut, malam hampir hitam, dimati
   } finally { await close(); }
 });
 
-test('vektor memandu: label kedai & kampung disorok, nama jalan besar tebal; tamat navigasi = asal', async () => {
-  const { page, errors, close } = await open('IndexUji.html', null, { vector: true, labels: true });
+test(FILE + ': vektor memandu: label kedai & kampung disorok, nama jalan besar tebal; tamat navigasi = asal', async () => {
+  const { page, errors, close } = await open(FILE, null, { vector: true, labels: true });
   try {
     await page.waitForFunction(() => window.__glReady === true, null, { timeout: 15000 });
     const look = () => page.evaluate(() => {
@@ -116,8 +117,8 @@ test('vektor memandu: label kedai & kampung disorok, nama jalan besar tebal; tam
 });
 
 for (const big of [false, true]) {
-  test(`navigasi potret${big ? ' teks Besar' : ''}: kad soalan (cth. waktu solat) tidak menutup baris butang`, async () => {
-    const { page, errors, close } = await open('IndexUji.html', { viewport: { width: 390, height: 844 } });
+  test(`${FILE}: navigasi potret${big ? ' teks Besar' : ''}: kad soalan (cth. waktu solat) tidak menutup baris butang`, async () => {
+    const { page, errors, close } = await open(FILE, { viewport: { width: 390, height: 844 } });
     try {
       await page.waitForFunction(() => window.__appStarted === true);
       if (big) await page.evaluate(() => setS('textSize', 'large'));
@@ -140,8 +141,8 @@ for (const big of [false, true]) {
 // Tangkapan iPhone pemilik 24 Dis 2026: anak panah kereta tersorok di belakang label nama jalan yang dinaikkan
 for (const [name, extra, street] of [['peta lama', undefined, 'Jalan IK 3/2A'], ['peta vektor condong', { vector: true }, 'Jalan IK 3/2A'],
   ['nama jalan dua baris', { vector: true }, 'Lebuhraya Kuala Lumpur - Karak / Jalan Kuantan']]) {
-  test(`navigasi potret (${name}): kereta di atas label nama jalan, tidak tersorok`, async () => {
-    const { page, errors, close } = await open('IndexUji.html', { viewport: { width: 428, height: 748 } }, extra);
+  test(`${FILE}: navigasi potret (${name}): kereta di atas label nama jalan, tidak tersorok`, async () => {
+    const { page, errors, close } = await open(FILE, { viewport: { width: 428, height: 748 } }, extra);
     try {
       await page.waitForFunction(() => window.__appStarted === true && (!window.__GL || window.__glReady === true), null, { timeout: 15000 });
       await page.evaluate(() => { setS('prayerRemind', false); hideAsk(); });
@@ -161,4 +162,5 @@ for (const [name, extra, street] of [['peta lama', undefined, 'Jalan IK 3/2A'], 
       assert.deepStrictEqual(errors, []);
     } finally { await close(); }
   });
+}
 }
