@@ -131,3 +131,4 @@ diatasi oleh catatan yang lebih baharu.
 - **ID 30 hari:** pindah data perlu pengesahan pengguna ("Pulihkan data anda?"), kerana pelayar boleh dikongsi oleh akaun Google
   lain. Sekatan dipindah automatik. Data dipindah, bukan disalin.
 - **Deploy:** `@google/clasp@2.4.2` dipin. `clasp login` pemilik juga guna versi ini (format `.clasprc.json` berbeza antara versi).
+  **2026.12.24-c (app biasa):** pemilik menghantar rakaman `-b (uji)` di iPhone (kereta nampak penuh di atas nama jalan; hampir tidak bergerak) dan minta disalin ke app biasa. Disalin ke `Index.html` dengan "Penglihatan tinggi" dan "Peta kurang serabut" lalai HIDUP untuk semua pengguna (boleh dimatikan di Tetapan > Paparan peta). Belum diuji semasa memandu, di Android, atau warna pada gaya `liberty` sebenar dalam mod siang. `naik-taraf.test.js` kini dijalankan untuk kedua-dua fail.
