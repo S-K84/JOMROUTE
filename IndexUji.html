@@ -1758,7 +1758,12 @@ function followMe(snap) {
   if (state.navigating) {
     // Anjakan "ke atas skrin" ditukar kepada koordinat peta yang telah diputar
     const land = innerWidth > innerHeight && innerHeight <= 520;
-    const d = map.getSize().y * (land ? 0.05 : 0.18), b = mapBearing() * Math.PI / 180;
+    let d = map.getSize().y * (land ? 0.05 : 0.18);
+    const b = mapBearing() * Math.PI / 180;
+    if (!land) {   // potret: kereta mesti di atas label nama jalan (tinggi kereta 40 px, jadi 24 px dari pusatnya termasuk jarak)
+      const st = document.getElementById('street').getBoundingClientRect();
+      if (st.height) d = Math.max(0, Math.min(d, st.bottom - Math.max(st.height, 44) - 24 - map.getSize().y / 2));
+    }
     if (tiltOn()) map.setTilt(TILT_DEG, d);   // condong: padding atas meletakkan kereta, koordinat TIDAK dianjak
     else {
       if (map.setTilt) map.setTilt(0, 0);
