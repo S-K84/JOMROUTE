@@ -1982,3 +1982,18 @@ for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: kod pemulihan
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+test('IndexUji.html: "Malam sahaja" dikira semula sebaik lokasi pertama diperoleh (matahari di lokasi, bukan 7 mlm)', async () => {
+  const { page, errors, close } = await open('IndexUji.html', { timezoneId: 'Asia/Kuala_Lumpur' });
+  try {
+    const r = await page.evaluate(() => {
+      Date.now = () => Date.UTC(2026, 11, 24, 11, 5);   // 7:05 mlm di KL: matahari belum terbenam (~7:12)
+      S.dark = 'night'; state.me = null; applyTheme();
+      const before = document.body.classList.contains('dark-map');
+      setMe({ lat: 3.14, lng: 101.69, heading: null, speed: 0 });
+      return { before, after: document.body.classList.contains('dark-map') };
+    });
+    assert.deepStrictEqual(r, { before: true, after: false });
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
