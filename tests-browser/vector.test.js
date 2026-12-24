@@ -286,7 +286,7 @@ test('mod malam vektor: tiada penapis CSS pada kanvas; warna gaya digelapkan; si
   } finally { await close(); }
 });
 
-test('mod malam vektor: tetapan gelap dari awal (sebelum gaya dimuat) dipakai; garis laluan kekal terang (#33ccff)', async () => {
+test('mod malam vektor: tetapan gelap dari awal (sebelum gaya dimuat) dipakai; garis laluan kekal terang (ungu Penglihatan tinggi)', async () => {
   const { page, close } = await open('IndexUji.html', null, { vector: true, dark: true });
   try {
     await ready(page);
@@ -300,7 +300,7 @@ test('mod malam vektor: tetapan gelap dari awal (sebelum gaya dimuat) dipakai; g
     });
     const cols = await page.evaluate(() => map._ml.getStyle().layers.filter(l => /^jkl/.test(l.id)).map(l => l.paint['line-color']));
     assert.ok(cols.length >= 2);
-    assert.ok(cols.includes('#33ccff'), JSON.stringify(cols));
+    assert.ok(cols.includes('#b366ff'), JSON.stringify(cols));
   } finally { await close(); }
 });
 

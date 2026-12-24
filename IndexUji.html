@@ -395,6 +395,23 @@
       *, *::before, *::after { transition-duration:.01ms !important; animation-duration:.01ms !important; }
     }
 
+    /* ---------- Navigasi: butang dalam satu baris di bawah, capaian ibu jari (potret; landskap sudah ada lajur sendiri) ---------- */
+    @media (orientation: portrait), (min-height: 521px) {
+      body[data-mode="nav"] { --nb:min(52px, calc((100vw - 136px) / 4)); }
+      body[data-mode="nav"] #btnCompass, body[data-mode="nav"] #btnSound, body[data-mode="nav"] #btnAlong,
+      body[data-mode="nav"] #btnShareTrip { top:auto; right:auto; width:var(--nb); height:var(--nb); bottom:calc(var(--bot-h, 0px) + 24px); }
+      body[data-mode="nav"] #btnCompass { left:16px; }
+      body[data-mode="nav"] #btnSound { left:calc(24px + var(--nb)); }
+      body[data-mode="nav"] #btnAlong { left:calc(32px + var(--nb) * 2); }
+      body[data-mode="nav"] #btnShareTrip { left:calc(40px + var(--nb) * 3); }
+      /* Meter laju & nama jalan naik satu baris; butang Lapor kekal sebaris dengan butang di kanan */
+      body[data-mode="nav"] #speedWrap, body[data-mode="nav"] #street { align-self:flex-end; margin-bottom:calc(var(--nb) + 18px); }
+      body[data-mode="nav"] #street { max-width:64%; }
+      body[data-mode="nav"] .leaflet-top.leaflet-right, body[data-mode="nav"] .maplibregl-ctrl-top-right { top:calc(var(--nav-h, 120px) + 8px); }
+    }
+    body[data-mode="nav"] #street { font-size:22px; font-weight:800; }
+    body.hi-vis .me-halo { background:rgba(168,85,247,.3); }
+
     /* ---------- Menu sisi ---------- */
     #drawer { position:fixed; inset:0; z-index:2300; display:none; background:rgba(0,0,0,.45); }
     #drawer.open { display:block; }
@@ -1095,8 +1112,46 @@
     var l = layers.filter(function (x) { return x.type === 'symbol' && x.layout && x.layout['text-field']; })[0];
     return l && l.id;
   }
-  window.__glColor = { walk: walk, fill: fill, line: line, textLight: textLight, halo: halo, routeSlot: routeSlot };
-  window.__glDark = function (on) { window.__glWantDark = !!on; if (window.__glMap) window.__glMap.setDark(on); };
+  // ---- Penglihatan tinggi: malam = hampir hitam (jalan masih kelihatan), siang = kelabu lembut dengan hijau lebih gelap.
+  function hiNightFill(p) { var q = hsv(p); return fromHsv(q.h, q.s * 0.7, 0.03 + 0.09 * q.v, p.a); }
+  function hiNightLine(p) { var q = hsv(p); return fromHsv(q.h, q.s * 0.25, 0.1 + 0.36 * Math.pow(q.v, 3), p.a); }
+  function hiDayFill(p) {
+    var q = hsv(p);
+    if (q.s > 0.08 && q.h >= 60 && q.h < 170) return fromHsv(q.h, Math.min(1, q.s * 1.1), q.v * 0.82, p.a);   // taman & hutan
+    if (q.s > 0.15 && q.h >= 170 && q.h < 260) return fromHsv(q.h, q.s * 0.5, q.v * 0.92, p.a);                 // air
+    return fromHsv(q.h, q.s * 0.25, q.v * 0.89, p.a);
+  }
+  function hiDayLine(p) { var q = hsv(p); return fromHsv(q.h, q.s * 0.35, q.v, p.a); }
+  // ---- Kurang serabut semasa memandu: label kedai, tempat menarik, nombor rumah & kawasan kecil disorok; nama jalan besar & tebal.
+  var HIDE_DRIVE = { poi: 1, housenumber: 1, aerodrome_label: 1, mountain_peak: 1, water_name: 1 };
+  function hideOnDrive(l) {
+    if (l.type !== 'symbol') return false;
+    var s = l['source-layer'];
+    return !!HIDE_DRIVE[s] || (s === 'place' && !/city|town|state|country|continent/.test(l.id));
+  }
+  // Nama jalan sahaja (bukan nombor laluan bergambar / anak panah sehala)
+  function isRoadName(l) {
+    var y = l.layout || {};
+    return l.type === 'symbol' && l['source-layer'] === 'transportation_name' && !!y['text-field'] && !y['icon-image'];
+  }
+  // Besarkan text-size, termasuk ungkapan zum (interpolate/step) dan bentuk lama {stops}
+  function bigger(v, f) {
+    if (typeof v === 'number') return v * f;
+    if (Array.isArray(v) && (v[0] === 'step' || /^interpolate/.test(v[0]))) {
+      var first = v[0] === 'step' ? 2 : 4;
+      return v.map(function (x, i) { return i >= first && (i - first) % 2 === 0 ? bigger(x, f) : x; });
+    }
+    if (v && v.stops) return Object.assign({}, v, { stops: v.stops.map(function (s) { return [s[0], bigger(s[1], f)]; }) });
+    return v;
+  }
+  window.__glColor = { walk: walk, fill: fill, line: line, textLight: textLight, halo: halo, routeSlot: routeSlot,
+    hiNightFill: hiNightFill, hiDayFill: hiDayFill, bigger: bigger };
+  // want: { dark, hi (penglihatan tinggi), drive (kurang serabut) } — disimpan supaya peta yang lambat dimuat turut memakainya
+  window.__glStyle = function (patch) {
+    var want = window.__glWant = Object.assign({ dark: false, hi: false, drive: false }, window.__glWant, patch);
+    if (window.__glMap) window.__glMap.restyle(want);
+  };
+  window.__glDark = function (on) { window.__glStyle({ dark: !!on }); };
 
   function Ev() { this._h = {}; }
   Ev.prototype.on = function (t, f) { (this._h[t] = this._h[t] || []).push(f); return this; };
@@ -1126,7 +1181,7 @@
     var lost;
     ml.getCanvas().addEventListener('webglcontextlost', function () { lost = setTimeout(fail, 3000); });
     ml.getCanvas().addEventListener('webglcontextrestored', function () { clearTimeout(lost); });
-    if (window.__glWantDark) this.setDark(true);
+    if (window.__glWant) this.restyle(window.__glWant);
     ml.on('click', function (e) {   // garis laluan boleh ditekan (toleransi 8 px)
       var ids = self._lines.filter(function (l) { return l._click; }).map(function (l) { return l._id; })
         .filter(function (i) { return ml.getLayer(i); });
@@ -1144,21 +1199,45 @@
     this._ml.on(t, t === 'click' ? function (e) { f({ latlng: { lat: e.lngLat.lat, lng: e.lngLat.lng }, originalEvent: e.originalEvent }); } : f);
     return this;
   };
-  M.setDark = function (on) {
-    var ml = this._ml, orig = this._orig = this._orig || {};
+  M.restyle = function (want) {
+    var self = this, ml = this._ml, orig = this._orig = this._orig || {};
     this._run(function () {
+      var done = self._done || (self._done = { dark: false, hi: false, drive: false });
+      var paint = done.dark !== want.dark || done.hi !== want.hi, drive = done.drive !== want.drive;
+      if (!paint && !drive) return;
+      // Warna hanya dilukis semula bila tema berubah (ratusan lapisan); mula/tamat navigasi hanya menyentuh tulisan
       ml.getStyle().layers.forEach(function (l) {
         if (/^jkl/.test(l.id)) return;
-        Object.keys(l.paint || {}).forEach(function (k) {
+        if (paint) Object.keys(l.paint || {}).forEach(function (k) {
           if (!/-color$/.test(k)) return;
           var key = l.id + '|' + k;
           if (!(key in orig)) orig[key] = l.paint[k];
-          var f = k === 'text-color' ? textLight : /halo-color$/.test(k) ? halo : (k === 'line-color' || k === 'fill-outline-color') ? line : fill;
-          try { ml.setPaintProperty(l.id, k, on ? walk(orig[key], f) : orig[key]); } catch (e) { /* nilai tidak sah: biarkan */ }
+          var isLine = k === 'line-color' || k === 'fill-outline-color', isText = k === 'text-color', isHalo = /halo-color$/.test(k);
+          var f = want.dark
+            ? (isText ? textLight : isHalo ? halo : isLine ? (want.hi ? hiNightLine : line) : (want.hi ? hiNightFill : fill))
+            : (!want.hi || isText || isHalo || k === 'icon-color' ? null : isLine ? hiDayLine : hiDayFill);
+          try { ml.setPaintProperty(l.id, k, f ? walk(orig[key], f) : orig[key]); } catch (e) { /* nilai tidak sah: biarkan */ }
         });
+        if (drive) self._driveLayer(l, want.drive, orig);
       });
+      self._done = { dark: want.dark, hi: want.hi, drive: want.drive };
     });
     return this;
+  };
+  M._driveLayer = function (l, on, orig) {
+    var ml = this._ml;
+    var set = function (kind, k, value) {   // simpan nilai asal sekali, pulihkan bila navigasi tamat
+      var key = l.id + '|drive|' + k;
+      if (!(key in orig)) orig[key] = (l[kind] || {})[k];
+      try { ml[kind === 'layout' ? 'setLayoutProperty' : 'setPaintProperty'](l.id, k, on ? value(orig[key]) : orig[key]); } catch (e) { /* biarkan */ }
+    };
+    if (hideOnDrive(l)) set('layout', 'visibility', function () { return 'none'; });
+    if (!isRoadName(l)) return;
+    set('layout', 'text-size', function (v) { return bigger(v == null ? 16 : v, 1.35); });
+    set('paint', 'text-halo-width', function () { return 2; });
+    // Fon tebal hanya jika gaya itu sendiri sudah memakainya (fon yang tiada di pelayan menghilangkan tulisan)
+    var bold = ml.getStyle().layers.some(function (x) { return x.layout && String(x.layout['text-font']).indexOf('Noto Sans Bold') >= 0; });
+    if (bold) set('layout', 'text-font', function () { return ['Noto Sans Bold']; });
   };
   M.getContainer = function () { return this._ml.getContainer(); };
   M.getZoom = function () { return this._ml.getZoom() + 1; };
@@ -1444,7 +1523,8 @@ const SETTINGS_DEFAULT = { units: 'km', wake: true, dark: 'auto', autoZoom: true
   repTypes: Object.keys(TYPES), alertTypes: Object.keys(TYPES), alertDist: 600, showSpeedo: true, showUsers: true,
   voiceName: '', voiceMode: 'normal', volume: 1, avoidFerries: false, avoidHighways: false, speedLimit: -1,
   childReminder: false, mood: '🙂', trips: 0, syncPlaces: true, askStill: true, fasterRoute: true, travel: 'car',
-  restRemind: true, rainAlert: true, prayerRemind: true, tripSuggest: true, textSize: 'normal', fuelL100: 7, fuelPrice: 1.99, tilt: true };
+  restRemind: true, rainAlert: true, prayerRemind: true, tripSuggest: true, textSize: 'normal', fuelL100: 7, fuelPrice: 1.99, tilt: true,
+  hiVis: true, lessClutter: true };
 const S = Object.assign({}, SETTINGS_DEFAULT, getJSON('jk_settings', {}));
 /** Pastikan setiap tetapan bernilai sah (data dari telefon atau server tidak dipercayai bulat-bulat). */
 function validateSettings() {
@@ -1569,7 +1649,12 @@ function meIcon() {
   return L.divIcon({ className: '', iconSize: [56, 56], iconAnchor: [28, 28],
     html: '<div class="me"><div class="me-halo"></div><div class="me-arrow">' +
       '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">' +
-      (ME_SHAPES[S.travel === 'walk' ? 'walk' : S.travel === 'moto' ? 'moto' : S.carIcon] || ME_SHAPES.arrow) + '</svg></div></div>' });
+      meShape() + '</svg></div></div>' });
+}
+/** Penglihatan tinggi: penanda ungu dengan garis putih supaya menonjol di atas peta gelap dan garis laluan ungu. */
+function meShape() {
+  const s = ME_SHAPES[S.travel === 'walk' ? 'walk' : S.travel === 'moto' ? 'moto' : S.carIcon] || ME_SHAPES.arrow;
+  return S.hiVis ? s.replace(/#33ccff/g, '#9333ea').replace(/#0b6f8f/g, '#ffffff') : s;
 }
 const meMarker = L.marker([0, 0], { zIndexOffset: 1000, icon: meIcon() });
 // Peta ikut kereta. Bila pengguna gerakkan peta semasa navigasi, butang "Pusatkan" muncul dan peta kembali ikut kereta selepas 5 saat (dahulu 8).
@@ -1807,7 +1892,7 @@ const EN = {
   'Paparan dan suara menggunakan bahasa yang sama.': 'Screens and voice use the same language.',
   'Halang skrin kunci semasa navigasi': 'Keep screen on during navigation', 'Mod gelap': 'Dark mode', 'Ikut telefon': 'Follow phone',
   'Malam sahaja (7 mlm – 7 pg)': 'Night only (7 pm – 7 am)', 'Sentiasa': 'Always', 'Tidak pernah': 'Never',
-  'Peta vektor': 'Vector map', 'Peta condong semasa navigasi': 'Tilted map while navigating', 'Jalan di hadapan nampak lebih jauh, seperti Waze': 'Road ahead looks further away, like Waze', '📍 Pusatkan': '📍 Re-center', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
+  'Peta vektor': 'Vector map', 'Peta condong semasa navigasi': 'Tilted map while navigating', 'Jalan di hadapan nampak lebih jauh, seperti Waze': 'Road ahead looks further away, like Waze', '📍 Pusatkan': '📍 Re-center', 'Penglihatan tinggi': 'High visibility', 'Laluan & kereta ungu, peta lebih jelas siang dan malam': 'Purple route & car, clearer map day and night', 'Peta kurang serabut semasa memandu': 'Less clutter while driving', 'Sorok label kedai, besarkan nama jalan': 'Hide shop labels, enlarge road names', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
   'Peta vektor tidak dapat dimuat. Peta lama digunakan.': 'The vector map could not load. Using the old map.',
   'Kekalkan utara di atas': 'Keep north up', 'Zum automatik': 'Auto zoom', 'Zum keluar bila laju, zum masuk dekat simpang':
     'Zoom out when fast, zoom in near junctions', 'Ikon kenderaan': 'Vehicle icon', 'Anak panah': 'Arrow', 'Kereta': 'Car',
@@ -2166,7 +2251,10 @@ function setMode(m) {
   document.body.dataset.mode = m;
   if (m !== 'idle') $('resumeCard').style.display = 'none';
   layout();
+  syncDrive();
 }
+// Peta kurang serabut hanya semasa navigasi (peta vektor sahaja)
+function syncDrive() { if (window.__glStyle) window.__glStyle({ drive: document.body.dataset.mode === 'nav' && S.lessClutter }); }
 // Tukar pemboleh ubah CSS HANYA bila nilainya berubah. Menulis nilai yang sama setiap saat memaksa iPhone (WebKit)
 // melukis semula semua butang di atas peta yang sedang bergerak — punca butang & panel "berkelip" semasa memandu.
 const cssVars = {};
@@ -2174,7 +2262,8 @@ function setVar(k, v) { if (cssVars[k] !== v) { cssVars[k] = v; document.body.st
 function layout() {
   const m = document.body.dataset.mode;
   const bottomEl = m === 'idle' ? $('home') : $('panel');
-  setVar('--bot-h', (bottomEl.offsetHeight || 0) + 'px');
+  // teks Besar (zoom): offsetHeight tidak mengira pembesaran, jadi ambil yang lebih tinggi supaya butang tidak menimpa panel
+  setVar('--bot-h', Math.ceil(Math.max(bottomEl.offsetHeight || 0, bottomEl.getBoundingClientRect().height)) + 'px');
   if (m === 'nav') setVar('--nav-h', ($('navTop').offsetHeight || 120) + 'px');
 }
 window.addEventListener('resize', layout);
@@ -2769,7 +2858,7 @@ const CHOICES = {
 const SEGS = { units: [['km', 'km'], ['mi', 'Batu']], voiceLang: [['ms', 'Bahasa Melayu'], ['en', 'English']],
   textSize: [['normal', 'Biasa'], ['large', 'Besar']] };
 const TOGGLE_KEYS = ['wake', 'autoZoom', 'showSpeedo', 'showUsers', 'avoidFerries', 'avoidHighways', 'childReminder',
-  'syncPlaces', 'askStill', 'fasterRoute', 'restRemind', 'rainAlert', 'prayerRemind', 'tripSuggest', 'tilt'];
+  'syncPlaces', 'askStill', 'fasterRoute', 'restRemind', 'rainAlert', 'prayerRemind', 'tripSuggest', 'tilt', 'hiVis', 'lessClutter'];
 const MULTI_KEYS = ['repTypes', 'alertTypes'];
 
 function getVal(k) { return k === 'voiceLang' ? voiceLang : S[k]; }
@@ -2917,6 +3006,8 @@ const PAGES = {
       sRow({ toggle: 'autoZoom', label: 'Zum automatik', sub: 'Zum keluar bila laju, zum masuk dekat simpang' }),
       window.__WANT_GL !== undefined ? sRow({ toggle: 'vecMap', label: 'Peta vektor', sub: 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.' }) : '',
       window.__GL ? sRow({ toggle: 'tilt', label: 'Peta condong semasa navigasi', sub: 'Jalan di hadapan nampak lebih jauh, seperti Waze' }) : '',
+      sRow({ toggle: 'hiVis', label: 'Penglihatan tinggi', sub: 'Laluan & kereta ungu, peta lebih jelas siang dan malam' }),
+      window.__GL ? sRow({ toggle: 'lessClutter', label: 'Peta kurang serabut semasa memandu', sub: 'Sorok label kedai, besarkan nama jalan' }) : '',
       choiceRow('carIcon', 'Ikon kenderaan')]) +
     sec('Maklumat & lapisan peta') +
     list([sRow({ go: 'repTypes', label: 'Laporan', value: S.repTypes.length + ' / ' + Object.keys(TYPES).length }),
@@ -3209,7 +3300,8 @@ function applyTheme() {
   if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
   const dk = m === 'always' || (m === 'night' && night);
   document.body.classList.toggle('dark-map', dk);
-  if (window.__glDark) window.__glDark(dk);
+  document.body.classList.toggle('hi-vis', S.hiVis);
+  if (window.__glStyle) window.__glStyle({ dark: dk, hi: S.hiVis });
   clearTimeout(themeTimer); themeTimer = setTimeout(applyTheme, 300000); // semak semula setiap 5 minit (malam/siang)
 }
 function renderSpeedSign() {
@@ -3219,6 +3311,8 @@ function renderSpeedSign() {
 }
 function applySetting(k) {
   if (k === 'dark') applyTheme();
+  if (k === 'lessClutter') syncDrive();
+  if (k === 'hiVis') { applyTheme(); meMarker.setIcon(meIcon()); updateArrow(); if (state.routes.length) drawRoutes(); }
   if (k === 'textSize') document.body.classList.toggle('big-text', S.textSize === 'large');
   if (k === 'showSpeedo' || k === 'speedLimit' || k === 'units') {
     $('speedWrap').style.visibility = S.showSpeedo ? 'visible' : 'hidden';
@@ -3821,9 +3915,9 @@ function drawRoutes() {
     const sel = i === state.selRoute;
     // Garisan putih di bawah laluan dipilih: biru/oren/merah kekal jelas di atas jalan merah peta OSM
     const casing = sel ? L.polyline(r.pts.map(p => [p.lat, p.lng]), {
-      color: '#fff', weight: 13, opacity: .9, interactive: false, renderer: lineRenderer }).addTo(map) : null;
+      color: S.hiVis ? '#5b21b6' : '#fff', weight: 13, opacity: .9, interactive: false, renderer: lineRenderer }).addTo(map) : null;
     const line = L.polyline(r.pts.map(p => [p.lat, p.lng]), {
-      color: sel ? '#33ccff' : '#90a4ae', weight: sel ? 8 : 6, opacity: sel ? .95 : .7, renderer: lineRenderer
+      color: sel ? (S.hiVis ? '#b366ff' : '#33ccff') : '#90a4ae', weight: sel ? 8 : 6, opacity: sel ? .95 : .7, renderer: lineRenderer
     }).addTo(map);
     line.on('click', () => { state.selRoute = i; drawRoutes(); renderRouteChoices(); });
     if (sel) { state.routeLayers.unshift(line); state.routeLayers.push(casing); } // laluan dipilih sentiasa di indeks 0
