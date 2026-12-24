@@ -1897,7 +1897,7 @@ const EN = {
   'Bahasa / Language': 'Language / Bahasa', 'Bahasa Melayu': 'Bahasa Melayu', 'English': 'English', 'Unit jarak': 'Distance units', 'Batu': 'Miles',
   'Paparan dan suara menggunakan bahasa yang sama.': 'Screens and voice use the same language.',
   'Halang skrin kunci semasa navigasi': 'Keep screen on during navigation', 'Mod gelap': 'Dark mode', 'Ikut telefon': 'Follow phone',
-  'Malam sahaja (7 mlm – 7 pg)': 'Night only (7 pm – 7 am)', 'Sentiasa': 'Always', 'Tidak pernah': 'Never',
+  'Malam sahaja (Maghrib – Syuruk)': 'Night only (sunset – sunrise)','Sentiasa': 'Always', 'Tidak pernah': 'Never',
   'Peta vektor': 'Vector map', 'Peta condong semasa navigasi': 'Tilted map while navigating', 'Jalan di hadapan nampak lebih jauh, seperti Waze': 'Road ahead looks further away, like Waze', '📍 Pusatkan': '📍 Re-center', 'Penglihatan tinggi': 'High visibility', 'Laluan & kereta ungu, peta lebih jelas siang dan malam': 'Purple route & car, clearer map day and night', 'Peta kurang serabut semasa memandu': 'Less clutter while driving', 'Sorok label kedai, besarkan nama jalan': 'Hide shop labels, enlarge road names', 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.': 'Map labels always upright. Off = old map. The app reloads.',
   'Peta vektor tidak dapat dimuat. Peta lama digunakan.': 'The vector map could not load. Using the old map.',
   'Kekalkan utara di atas': 'Keep north up', 'Zum automatik': 'Auto zoom', 'Zum keluar bila laju, zum masuk dekat simpang':
@@ -2840,7 +2840,7 @@ const BADGES = [
 // Pilihan senarai (halaman "✓" seperti Waze). Nilai dipilih ikut indeks, bukan teks — tiada input bebas.
 const CHOICES = {
   dark: { title: 'Mod gelap',
-    opts: [['auto', 'Ikut telefon'], ['night', 'Malam sahaja (7 mlm – 7 pg)'], ['always', 'Sentiasa'], ['never', 'Tidak pernah']],
+    opts: [['auto', 'Ikut telefon'], ['night', 'Malam sahaja (Maghrib – Syuruk)'], ['always', 'Sentiasa'], ['never', 'Tidak pernah']],
     note: '"Ikut telefon" hanya menukar warna panel. Peta digelapkan untuk "Malam sahaja" dan "Sentiasa".' },
   carIcon: { title: 'Ikon kenderaan', opts: [['arrow', 'Anak panah'], ['car', 'Kereta'], ['moto', 'Motosikal']] },
   fuelL100: { title: 'Penggunaan minyak', opts: [[0, 'Mati'], [5, '5 L / 100 km'], [6, '6 L / 100 km'], [7, '7 L / 100 km'],
@@ -3300,8 +3300,18 @@ function showTitikInfo() {
 
 // ---- Kesan setiap tetapan
 let themeTimer = null;
+// Malam ikut matahari di lokasi telefon (Maghrib hingga Syuruk). Sebelum lokasi diketahui: 7 mlm – 7 pg.
+function isNightAt(now, me) {
+  if (me) {
+    const local = new Date(now + me.lng / 15 * 3600e3);   // tarikh ikut matahari di longitud itu, bukan zon waktu telefon
+    const t = prayerTimes(new Date(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()), me.lat, me.lng);
+    if (!isNaN(t.syuruk) && !isNaN(t.maghrib)) return now < t.syuruk.getTime() || now >= t.maghrib.getTime();
+  }
+  const h = new Date(now).getHours();
+  return h >= 19 || h < 7;
+}
 function applyTheme() {
-  const m = S.dark, night = (() => { const h = new Date().getHours(); return h >= 19 || h < 7; })();
+  const m = S.dark, night = isNightAt(Date.now(), state.me);
   const theme = m === 'always' ? 'dark' : m === 'never' ? 'light' : m === 'night' ? (night ? 'dark' : 'light') : null;
   if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
   const dk = m === 'always' || (m === 'night' && night);
@@ -3498,6 +3508,7 @@ function setMe(pos) {
   if (shouldWarnSpeeding(state, overVoice, Date.now())) speak(VOICE[voiceLang].speeding, 'speed');
 
   if (first) {
+    applyTheme();   // lokasi baru diketahui: kira semula siang/malam tanpa menunggu pemasa
     map.setView([pos.lat, pos.lng], 16); refresh();
     if (INITIAL && !state.usedInitial) {
       state.usedInitial = true;
@@ -3571,6 +3582,7 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   state.stillSince = 0;
+  applyTheme();   // pemasa dilambatkan semasa app di belakang
   startGeo(false);
   refresh();
   if (state.navigating) { requestWakeLock(); if (state.follow) followMe(false); }
@@ -4676,7 +4688,8 @@ function prayerTimes(date, lat, lng) {
     return angleTime(ang, t);
   };
   const h = { subuh: angleTime(18, 5 / 24, true), zohor: noon(12 / 24), asar: asrTime(13 / 24),
-    maghrib: angleTime(0.833, 18 / 24), isyak: angleTime(18, 18 / 24) };
+    maghrib: angleTime(0.833, 18 / 24), isyak: angleTime(18, 18 / 24),
+    syuruk: angleTime(0.833, 6 / 24, true) };   // untuk mod gelap sahaja (bukan dalam PRAYERS, jadi tiada peringatan)
   const out = {};
   // Jam UT → masa tempatan sebenar (Date); +2 minit ihtiyat seperti jadual JAKIM
   Object.keys(h).forEach(k => { out[k] = new Date(Date.UTC(y, m, d) + ((h[k] - lng / 15) * 3600 + 120) * 1000); });
