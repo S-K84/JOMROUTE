@@ -16,8 +16,11 @@ for (const [w, h, big] of [[390, 844, false], [360, 740, false], [390, 844, true
     const { page, errors, close } = await open('IndexUji.html', { viewport: { width: w, height: h } });
     try {
       await page.waitForFunction(() => window.__appStarted === true);
+      // Peringatan solat ikut jam sebenar: dimatikan supaya ujian susun atur tidak bergantung pada masa CI (gagal di CI 24 Dis 2026)
+      await page.evaluate(() => { setS('prayerRemind', false); hideAsk(); });
       if (big) await page.evaluate(() => setS('textSize', 'large'));
       await drive(page);
+      await page.evaluate(() => hideAsk());
       await page.evaluate(async () => {
         $('street').textContent = 'Lebuhraya Putrajaya - Cyberjaya'; layout();
         await new Promise(r => setTimeout(r, 200));
@@ -28,7 +31,8 @@ for (const [w, h, big] of [[390, 844, false], [360, 740, false], [390, 844, true
           panel: box('panel'), nav: box('navTop'), H: innerHeight, W: innerWidth,
           hit: ['btnCompass', 'btnSound', 'btnAlong', 'btnShareTrip', 'btnReport'].map(id => {
             const b = document.getElementById(id).getBoundingClientRect();
-            return document.getElementById(id).contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+            const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+            return document.getElementById(id).contains(el) || (el && (el.closest('[id]') || {}).id);
           }) };
       });
       const row = r.items.slice(0, 4);
@@ -110,3 +114,25 @@ test('vektor memandu: label kedai & kampung disorok, nama jalan besar tebal; tam
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+for (const big of [false, true]) {
+  test(`navigasi potret${big ? ' teks Besar' : ''}: kad soalan (cth. waktu solat) tidak menutup baris butang`, async () => {
+    const { page, errors, close } = await open('IndexUji.html', { viewport: { width: 390, height: 844 } });
+    try {
+      await page.waitForFunction(() => window.__appStarted === true);
+      if (big) await page.evaluate(() => setS('textSize', 'large'));
+      await drive(page);
+      const r = await page.evaluate(async () => {
+        showAsk({ icon: '🕌', text: 'Masuk waktu Maghrib', sub: 'Cari masjid berdekatan?', yes: 'Cari masjid', no: 'Tutup', ms: 60000 });
+        await new Promise(x => setTimeout(x, 200));
+        return { top: $('askCard').getBoundingClientRect().top, hit: ['btnCompass', 'btnSound', 'btnAlong', 'btnShareTrip', 'btnReport'].map(id => {
+          const b = $(id).getBoundingClientRect();
+          return $(id).contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+        }) };
+      });
+      assert.deepStrictEqual(r.hit, [true, true, true, true, true]);
+      assert.ok(r.top >= 0, 'kad dalam skrin: ' + r.top);
+      assert.deepStrictEqual(errors, []);
+    } finally { await close(); }
+  });
+}
