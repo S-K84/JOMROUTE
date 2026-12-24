@@ -108,13 +108,19 @@ async function open(file, opts, extra) {
       if (extra.styleFail || vnet.block) return r.abort();
       if (/\/t\/404\//.test(u)) return r.fulfill({ status: 404, headers: cors, body: '' });
       if (/\/t\//.test(u)) return r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: TILE_PNG });
+      // extra.labels: lapisan tulisan seperti gaya OpenFreeMap (kedai, kampung, bandar, nama jalan) untuk ujian "kurang serabut"
+      const sym = (id, layer, layout) => ({ id, type: 'symbol', source: 'v', 'source-layer': layer,
+        layout: Object.assign({ 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'] }, layout) });
+      const labels = extra.labels ? [sym('poi_r1', 'poi'), sym('label_village', 'place'), sym('label_city', 'place'),
+        sym('highway-name-major', 'transportation_name', { 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 12, 14, 13] }),
+        sym('waterway_line_label', 'waterway', { 'text-font': ['Noto Sans Bold'] })] : [];
       return r.fulfill({ status: 200, contentType: 'application/json', headers: cors,
-        body: JSON.stringify({ version: 8, name: 'ujian',
-          sources: { u: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '© Ujian OpenFreeMap' },   // kawalan hak cipta hanya wujud bila ada sumber beratribusi
-            t: { type: 'raster', tiles: ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.png'], tileSize: 256 } },
+        body: JSON.stringify({ version: 8, name: 'ujian', glyphs: 'https://tiles.openfreemap.org/t/404/{fontstack}/{range}.pbf',
+          sources: Object.assign(extra.labels ? { v: { type: 'vector', tiles: ['https://tiles.openfreemap.org/t/404/{z}/{x}/{y}.pbf'] } } : {}, { u: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '© Ujian OpenFreeMap' },   // kawalan hak cipta hanya wujud bila ada sumber beratribusi
+            t: { type: 'raster', tiles: ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.png'], tileSize: 256 } }),
           layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4d8' } },
             { id: 't', type: 'raster', source: 't' },
-            { id: 'u', type: 'line', source: 'u', paint: { 'line-color': '#3366aa' } }] }) });
+            { id: 'u', type: 'line', source: 'u', paint: { 'line-color': '#3366aa' } }].concat(labels) }) });
     });
   }
   // Cadangan perjalanan bergantung pada jam (petang hari kerja → kad "Pulang ke rumah?"), jadi dimatikan secara lalai
