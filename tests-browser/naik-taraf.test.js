@@ -136,3 +136,29 @@ for (const big of [false, true]) {
     } finally { await close(); }
   });
 }
+
+// Tangkapan iPhone pemilik 24 Dis 2026: anak panah kereta tersorok di belakang label nama jalan yang dinaikkan
+for (const [name, extra, street] of [['peta lama', undefined, 'Jalan IK 3/2A'], ['peta vektor condong', { vector: true }, 'Jalan IK 3/2A'],
+  ['nama jalan dua baris', { vector: true }, 'Lebuhraya Kuala Lumpur - Karak / Jalan Kuantan']]) {
+  test(`navigasi potret (${name}): kereta di atas label nama jalan, tidak tersorok`, async () => {
+    const { page, errors, close } = await open('IndexUji.html', { viewport: { width: 428, height: 748 } }, extra);
+    try {
+      await page.waitForFunction(() => window.__appStarted === true && (!window.__GL || window.__glReady === true), null, { timeout: 15000 });
+      await page.evaluate(() => { setS('prayerRemind', false); hideAsk(); });
+      await drive(page);
+      await page.evaluate(async s => {
+        const w = ms => new Promise(r => setTimeout(r, ms));
+        hideAsk(); $('street').textContent = s;
+        $('panel').style.paddingBottom = '34px'; layout();   // jalur bawah iPhone meninggikan panel ETA
+        followMe(true); await w(1500);
+      }, street);
+      const r = await page.evaluate(() => {
+        const car = document.querySelector('.me-arrow svg').getBoundingClientRect(), st = $('street').getBoundingClientRect();
+        return { carTop: car.top, carBottom: car.bottom, street: st.top, H: innerHeight };
+      });
+      assert.ok(r.carBottom <= r.street, 'bawah kereta ' + r.carBottom + ' mesti di atas label ' + r.street);
+      assert.ok(r.carTop > r.H / 2, 'kereta masih di separuh bawah: ' + r.carTop);
+      assert.deepStrictEqual(errors, []);
+    } finally { await close(); }
+  });
+}
