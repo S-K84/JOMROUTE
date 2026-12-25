@@ -1998,8 +1998,8 @@ for (const file of FILES) test(`${file}: "Malam sahaja" dikira semula sebaik lok
   } finally { await close(); }
 });
 
-test('IndexUji.html: kad kamera besar (jarak berkurang, hilang selepas dilepasi) & butang disorok semasa memandu', async () => {
-  const { page, errors, close } = await open('IndexUji.html');
+for (const file of FILES) test(`${file}: kad kamera besar (jarak berkurang, hilang selepas dilepasi) & butang disorok semasa memandu`, async () => {
+  const { page, errors, close } = await open(file);
   try {
     await startNav(page);
     const r = await page.evaluate(() => {
