@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.25-d';
+const APP_VERSION = '2026.12.25-e';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1377,7 +1377,8 @@ function getRoute(token, origin, dest, opts) {
  * Senarai TETAP; dibetulkan di server supaya teks di banner dan suara sama-sama betul.
  */
 const ROUTE_TEXT_FIXES_ = [
-  [/\bNifai\b/g, 'Nilai']   // papan tanda susur keluar 10 (Nov 2026): Google memulangkan "Nifai"
+  [/\bNifai\b/g, 'Nilai'],  // papan tanda susur keluar 10 (Nov 2026): Google memulangkan "Nifai"
+  [/\bSaint(?= ?\d)/g, 'ST']   // "Jalan Saint 1c/7" = "Jalan ST 1c/7"; "Saint Thomas" kekal
 ];
 function fixRouteText_(html) {
   return ROUTE_TEXT_FIXES_.reduce((t, f) => t.replace(f[0], f[1]), String(html || ''));
