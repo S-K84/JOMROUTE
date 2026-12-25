@@ -75,6 +75,19 @@ test('papan tanda "Nifai" dalam arahan Google dibetulkan kepada "Nilai" (teks ba
   assert.strictEqual(st[1].road, 'Nilai');
 });
 
+test('bulatan: nombor susur keluar ("2nd", "ke-2") bukan nama jalan, supaya banner memaparkan ayat penuh', () => {
+  const step = html => ({ html_instructions: html, distance: { text: '1.4 km', value: 1400 }, start_location: { lat: 3.2, lng: 101.7 }, maneuver: 'roundabout-left' });
+  const env = setup(() => ({ status: 'OK', routes: [{ summary: 'E2', overview_polyline: { points: '_p~iF~ps|U' },
+    legs: [{ distance: { text: '10 km', value: 10000 }, duration: { text: '9 min', value: 540 },
+      steps: [step('At the roundabout, take the <b>2nd</b> exit'), step('Di bulatan, ambil susur keluar <b>ke-3</b>'),
+        step('At the roundabout, take the <b>2nd</b> exit onto <b>Jalan Warisan</b>')] }] }] }));
+  const st = env.ctx.getRoute('g_t', NEAR, { lat: 2.8, lng: 101.8 }, {})[0].steps;
+  assert.strictEqual(st[0].road, '');
+  assert.strictEqual(st[0].text, 'At the roundabout, take the 2nd exit');
+  assert.strictEqual(st[1].road, '');
+  assert.strictEqual(st[2].road, 'Jalan Warisan');
+});
+
 test('had laluan seorang pengguna: 15 sejam dan 45 setiap 6 jam, supaya beberapa akaun tidak menghabiskan kuota Maps bersama (semakan keselamatan 19 Nov 2026)', () => {
   const env = setup(() => OK);
   const R = () => env.route(NEAR, KL);
