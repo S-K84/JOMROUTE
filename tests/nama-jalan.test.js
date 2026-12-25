@@ -16,3 +16,9 @@ for (const fail of ['Index.html', 'IndexUji.html']) {
     assert.match(js, /state\.street = fixRoad\(r\.road\)/);
   });
 }
+
+test('arahan laluan dari server: "Saint" + nombor dibetulkan supaya banner & suara sebut "ST"', () => {
+  const { ctx } = require('./helpers').loadCode();
+  assert.strictEqual(ctx.fixRouteText_('Belok <b>kanan</b> ke <b>Jalan Saint 1c/7</b>'), 'Belok <b>kanan</b> ke <b>Jalan ST 1c/7</b>');
+  assert.strictEqual(ctx.fixRouteText_('Jalan Saint Thomas'), 'Jalan Saint Thomas');
+});
