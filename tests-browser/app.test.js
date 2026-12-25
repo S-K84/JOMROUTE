@@ -1997,3 +1997,23 @@ for (const file of FILES) test(`${file}: "Malam sahaja" dikira semula sebaik lok
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+test('IndexUji.html: kad kamera besar (jarak berkurang, hilang selepas dilepasi) & butang disorok semasa memandu', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    await startNav(page);
+    const r = await page.evaluate(() => {
+      const shown = () => getComputedStyle(document.getElementById('camCard')).display;
+      showCamCard({ a: 500 }, 100);
+      const a = [shown(), document.getElementById('camDist').textContent];
+      updateCamCard(600);
+      const b = shown();
+      S.hideBtns = true; state.touchAt = 0; state.me.speed = 40; calmButtons();
+      const calm = document.body.classList.contains('calm');
+      state.me.speed = 0; calmButtons();
+      return { a, b, calm, stopped: document.body.classList.contains('calm') };
+    });
+    assert.deepStrictEqual(r, { a: ['flex', '400 m'], b: 'none', calm: true, stopped: false });
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});

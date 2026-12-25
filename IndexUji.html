@@ -663,7 +663,19 @@
       background:none; text-decoration:underline; text-underline-offset:3px; }
     .loc-go:active, .loc-alt:active { transform:scale(.97); }
     .loc-go:focus-visible, .loc-alt:focus-visible { outline:3px solid var(--sign-green); outline-offset:3px; }
-  </style>
+  #camCard { position:absolute; z-index:1064; left:12px; right:12px; max-width:420px; top:calc(var(--nav-h, 120px) + 10px); display:none;
+  align-items:center; gap:14px; padding:12px 16px; border-radius:18px; background:#4a1fa0; color:#fff; box-shadow:0 8px 22px rgba(0,0,0,.35);
+  font-weight:800; pointer-events:none; }
+#camCard .e { font-size:44px; }
+#camCard .j { font-size:16px; }
+#camCard #camDist { font-size:34px; line-height:1.1; }
+#camCard .h { font-size:16px; }
+@media (orientation:landscape) { #camCard { right:auto; width:min(300px, 36vw); } }
+body[data-mode="nav"] #btnCompass, body[data-mode="nav"] #btnSound, body[data-mode="nav"] #btnAlong,
+body[data-mode="nav"] #btnShareTrip { transition:opacity .3s; }
+body.calm[data-mode="nav"] #btnCompass, body.calm[data-mode="nav"] #btnSound, body.calm[data-mode="nav"] #btnAlong,
+body.calm[data-mode="nav"] #btnShareTrip { opacity:0; pointer-events:none; }
+</style>
 </head>
 <body data-mode="idle">
   <div id="map"></div>
@@ -750,6 +762,9 @@
     <div class="btns"><button class="btn btn-soft" id="arriveResume">Belum sampai? Teruskan</button>
       <button class="btn btn-accent" id="arriveDone">Selesai</button></div>
   </div>
+
+  <div id="camCard" role="status"><span class="e" aria-hidden="true">📷</span>
+    <div><div class="j">Kamera laju</div><b id="camDist"></b><div class="h" id="camLimit"><span>Had laju</span> <b id="camLimitNum"></b></div></div></div>
 
   <div id="navTop" onclick="openTurns()" role="button" aria-label="Lihat senarai belokan"></div>
   <div id="panel" class="sheet-b"></div>
@@ -1525,7 +1540,7 @@ const SETTINGS_DEFAULT = { units: 'km', wake: true, dark: 'auto', autoZoom: true
   voiceName: '', voiceMode: 'normal', volume: 1, avoidFerries: false, avoidHighways: false, speedLimit: -1,
   childReminder: false, mood: '🙂', trips: 0, syncPlaces: true, askStill: true, fasterRoute: true, travel: 'car',
   restRemind: true, rainAlert: true, prayerRemind: true, tripSuggest: true, textSize: 'normal', fuelL100: 7, fuelPrice: 1.99, tilt: true,
-  hiVis: true, lessClutter: true };
+  hiVis: true, lessClutter: true, speedTol: 0, hideBtns: false };
 const S = Object.assign({}, SETTINGS_DEFAULT, getJSON('jk_settings', {}));
 /** Pastikan setiap tetapan bernilai sah (data dari telefon atau server tidak dipercayai bulat-bulat). */
 function validateSettings() {
@@ -1534,7 +1549,7 @@ function validateSettings() {
     S[k] = S[k].filter(t => Object.prototype.hasOwnProperty.call(TYPES, t));
   });
   const oneOf = (k, list) => { if (list.indexOf(S[k]) < 0) S[k] = SETTINGS_DEFAULT[k]; };
-  oneOf('units', ['km', 'mi']); oneOf('dark', ['auto', 'night', 'always', 'never']); oneOf('textSize', ['normal', 'large']);
+  oneOf('speedTol', [0, 5, 10]); oneOf('units', ['km', 'mi']); oneOf('dark', ['auto', 'night', 'always', 'never']); oneOf('textSize', ['normal', 'large']);
   oneOf('carIcon', ['arrow', 'car', 'moto']); oneOf('vehicle', ['private', 'taxi', 'moto']);
   oneOf('voiceMode', ['normal', 'less', 'alerts', 'off']); oneOf('mood', MOODS); oneOf('travel', ['car', 'moto', 'walk']);
   ['alertDist', 'speedLimit', 'volume', 'trips', 'fuelL100', 'fuelPrice'].forEach(k => { if (typeof S[k] !== 'number' || !isFinite(S[k])) S[k] = SETTINGS_DEFAULT[k]; });
@@ -1785,6 +1800,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&am
 // setiap teks yang dipaparkan diterjemah (kamus frasa + corak untuk teks bernombor). Teks pengguna (nama tempat,
 // komen) tidak berada dalam kamus, jadi kekal seperti asal. Terjemahan hanya menukar teks — tiada HTML disuntik.
 const EN = {
+  'Beri amaran bila lebih': 'Warn when over by', 'Terus (2–3 km/j)': 'Right away (2–3 km/h)', '+5 km/j': '+5 km/h', '+10 km/j': '+10 km/h',
+  'Sorok butang kecil semasa memandu': 'Hide small buttons while driving',
+  'Muncul semula bila anda sentuh skrin atau berhenti': 'They return when you touch the screen or stop',
   'Benarkan lokasi': 'Allow location', 'JomRoute perlukan lokasi anda untuk navigasi dan amaran di jalan.':
     'JomRoute needs your location for navigation and road alerts.',
   'Tunjuk kedudukan kereta anda di peta': 'Show your car on the map', 'Beri arahan belok semasa navigasi':
@@ -2255,6 +2273,7 @@ const ICON = {
 // ------------------------------------------------------------ Mod skrin & susun atur
 function setMode(m) {
   document.body.dataset.mode = m;
+  if (m !== 'nav') { document.body.classList.remove('calm'); hideCamCard(); }
   if (m !== 'idle') $('resumeCard').style.display = 'none';
   layout();
   syncDrive();
@@ -2859,12 +2878,13 @@ const CHOICES = {
   speedLimit: { title: 'Amaran had laju', unit: true,
     opts: [[0, 'Mati'], [-1, 'Automatik (ikut jalan)'], [60, '60'], [80, '80'], [90, '90'], [110, '110'], [120, '120']],
     note: 'Automatik: semasa navigasi, had laju diambil dari peta OpenStreetMap (tidak semua jalan ada data). ' +
-      'Meter laju bertukar merah dan suara memberi amaran bila anda melebihinya.' }
+      'Meter laju bertukar merah dan suara memberi amaran bila anda melebihinya.' },
+  speedTol: { title: 'Beri amaran bila lebih', opts: [[0, 'Terus (2–3 km/j)'], [5, '+5 km/j'], [10, '+10 km/j']] }
 };
 const SEGS = { units: [['km', 'km'], ['mi', 'Batu']], voiceLang: [['ms', 'Bahasa Melayu'], ['en', 'English']],
   textSize: [['normal', 'Biasa'], ['large', 'Besar']] };
 const TOGGLE_KEYS = ['wake', 'autoZoom', 'showSpeedo', 'showUsers', 'avoidFerries', 'avoidHighways', 'childReminder',
-  'syncPlaces', 'askStill', 'fasterRoute', 'restRemind', 'rainAlert', 'prayerRemind', 'tripSuggest', 'tilt', 'hiVis', 'lessClutter'];
+  'syncPlaces', 'askStill', 'fasterRoute', 'restRemind', 'rainAlert', 'prayerRemind', 'tripSuggest', 'tilt', 'hiVis', 'lessClutter', 'hideBtns'];
 const MULTI_KEYS = ['repTypes', 'alertTypes'];
 
 function getVal(k) { return k === 'voiceLang' ? voiceLang : S[k]; }
@@ -3014,6 +3034,7 @@ const PAGES = {
       window.__GL ? sRow({ toggle: 'tilt', label: 'Peta condong semasa navigasi', sub: 'Jalan di hadapan nampak lebih jauh, seperti Waze' }) : '',
       sRow({ toggle: 'hiVis', label: 'Penglihatan tinggi', sub: 'Laluan & kereta ungu, peta lebih jelas siang dan malam' }),
       window.__GL ? sRow({ toggle: 'lessClutter', label: 'Peta kurang serabut semasa memandu', sub: 'Sorok label kedai, besarkan nama jalan' }) : '',
+      sRow({ toggle: 'hideBtns', label: 'Sorok butang kecil semasa memandu', sub: 'Muncul semula bila anda sentuh skrin atau berhenti' }),
       choiceRow('carIcon', 'Ikon kenderaan')]) +
     sec('Maklumat & lapisan peta') +
     list([sRow({ go: 'repTypes', label: 'Laporan', value: S.repTypes.length + ' / ' + Object.keys(TYPES).length }),
@@ -3073,7 +3094,7 @@ const PAGES = {
 
   speedo: () => ({ title: 'Meter laju', html:
     list([sRow({ toggle: 'showSpeedo', label: 'Tunjuk meter laju' })]) +
-    sec('Pilihan') + list([choiceRow('speedLimit', 'Amaran had laju')]) + note(CHOICES.speedLimit.note) }),
+    sec('Pilihan') + list([choiceRow('speedLimit', 'Amaran had laju'), choiceRow('speedTol', 'Beri amaran bila lebih')]) + note(CHOICES.speedLimit.note) }),
 
   audio: () => ({ title: 'Pemain audio', html:
     note('Waze boleh mengawal Spotify dan app lain kerana ia app yang dipasang. ' +
@@ -3501,10 +3522,11 @@ function setMe(pos) {
   updateArrow();
   $('speedNum').textContent = fmtSpeed(pos.speed || 0);
   // Amaran had laju peribadi
-  const lim = curLimit(), over = lim > 0 && (pos.speed || 0) > lim + 2;
+  const lim = curLimit(), over = overLimit(pos.speed, lim, S.speedTol, 2);
   $('speedo').classList.toggle('over', over);
+  calmButtons();
   // Suara: had automatik dari OSM tidak tepat sepenuhnya, jadi margin 3 km/j (papan di skrin kekal 2 km/j); lihat shouldWarnSpeeding
-  const overVoice = lim > 0 && (pos.speed || 0) > lim + (S.speedLimit === -1 ? 3 : 2);
+  const overVoice = overLimit(pos.speed, lim, S.speedTol, S.speedLimit === -1 ? 3 : 2);
   if (shouldWarnSpeeding(state, overVoice, Date.now())) speak(VOICE[voiceLang].speeding, 'speed');
 
   if (first) {
@@ -3666,6 +3688,18 @@ function updateStreet() {
 // Google kadang memanjangkan "Jalan ST 1c/7" (kod kawasan) menjadi "Jalan Saint 1c/7". Hanya bila diikuti nombor,
 // supaya nama sebenar seperti "Jalan Saint Thomas" kekal.
 function fixRoad(s) { return String(s || '').replace(/\bSaint(?= ?\d)/g, 'ST'); }
+/** Melebihi had? Toleransi pilihan pengguna (0 / 5 / 10 km/j), tidak pernah kurang daripada margin asal. */
+function overLimit(speed, lim, tol, asas) { return lim > 0 && (speed || 0) > lim + Math.max(asas, Number(tol) || 0); }
+// ---- Sorok butang kecil semasa memandu (>= 20 km/j, 8 s tanpa sentuhan). Lapor, meter laju & Pusatkan kekal.
+function shouldCalm(on, speed, idleMs) { return !!on && (speed || 0) >= 20 && idleMs >= 8000; }
+function calmButtons() {
+  const on = S.hideBtns && document.body.dataset.mode === 'nav';
+  document.body.classList.toggle('calm', shouldCalm(on, state.me && state.me.speed, Date.now() - (state.touchAt || 0)));
+}
+document.addEventListener('pointerdown', () => {
+  state.touchAt = Date.now();
+  setTimeout(calmButtons, 400);   // selepas 'click', supaya sentuhan pertama tidak tertekan butang yang baru muncul
+}, true);
 function setStreet(s) { s = s || ''; if (state.streetShown !== s) { state.streetShown = s; $('street').textContent = s; } }
 
 // Server anggap pengguna aktif selama 180 s, dan had 'location' ialah 400/jam. Dahulu lokasi dihantar setiap 50 m —
@@ -5442,14 +5476,28 @@ function nextCamera(cams, along, warnM, alerted) {
 function checkCameras(along) {
   if (S.alertTypes.indexOf('KAMERA') < 0 || S.travel === 'walk' || !state.me) return;
   const warnM = (Number(S.alertDist) || 600) + ((state.me.speed || 0) > 70 ? 400 : 0);
+  updateCamCard(along);
   const cam = nextCamera(state.cams || [], along, warnM, state.alerted);
   if (!cam || (cam.lat != null && nearAlertedCam(cam))) return;   // sudah diamaran sebagai laporan pengguna
   noteCamAlert(cam);
   if (cam.lat != null && !/^a_/.test(token || '')) (state.camPass = state.camPass || []).push({ id: cam.id, a: cam.a, lat: cam.lat, lng: cam.lng, navId: state.navId });
   const d = cam.a - along;
-  toast(`📷 Kamera laju · ${fmtDist(d)}`, true);
+  showCamCard(cam, along);
   speak(VOICE[voiceLang].camera(sayDist(d)), 'hazard');
 }
+/** Kad besar kamera: jarak berkurang sehingga kamera dilepasi (20 m) atau laluan bertukar. */
+function showCamCard(cam, along) { state.camCard = { a: cam.a, r: state.slRoute }; updateCamCard(along); }
+function updateCamCard(along) {
+  const c = state.camCard;
+  if (!c) return;
+  if (c.r !== state.slRoute || along > c.a + 20) { hideCamCard(); return; }
+  $('camDist').textContent = fmtDist(Math.max(0, c.a - along));
+  const lim = curLimit();
+  $('camLimit').style.display = lim ? 'block' : 'none';
+  $('camLimitNum').textContent = lim ? fmtSpeed(lim) + ' ' + speedUnit() : '';
+  $('camCard').style.display = 'flex';
+}
+function hideCamCard() { state.camCard = null; $('camCard').style.display = 'none'; }
 /** Selepas melepasi kamera yang diamaran (80 m): tanya "masih ada?" (8 s). "Tiada" dihantar kepada pemilik; tiada jawapan = tiada tindakan. */
 const CAM_ASK_KEEP_MS = 7 * 86400000;
 function checkCamGone(along) {
