@@ -1983,8 +1983,8 @@ for (const file of ['Index.html', 'IndexUji.html']) test(`${file}: kod pemulihan
   } finally { await close(); }
 });
 
-test('IndexUji.html: "Malam sahaja" dikira semula sebaik lokasi pertama diperoleh (matahari di lokasi, bukan 7 mlm)', async () => {
-  const { page, errors, close } = await open('IndexUji.html', { timezoneId: 'Asia/Kuala_Lumpur' });
+for (const file of FILES) test(`${file}: "Malam sahaja" dikira semula sebaik lokasi pertama diperoleh (matahari di lokasi, bukan 7 mlm)`, async () => {
+  const { page, errors, close } = await open(file, { timezoneId: 'Asia/Kuala_Lumpur' });
   try {
     const r = await page.evaluate(() => {
       Date.now = () => Date.UTC(2026, 11, 24, 11, 5);   // 7:05 mlm di KL: matahari belum terbenam (~7:12)
