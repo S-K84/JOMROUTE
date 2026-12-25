@@ -129,6 +129,8 @@
        pemilik hanya nampak tulisan pada waktu malam. Malap: jalan kekal lebih cerah daripada latar, warna lebuh raya kekal. */
     body.dark-map .leaflet-tile-pane { filter:brightness(.48) contrast(1.5) saturate(.7); }
     body.dark-map #map { background:#1c2028; }
+    body.dark-map.night-dim .leaflet-tile-pane { filter:brightness(.36) contrast(1.5) saturate(.7); }
+    body.dark-map.night-bright .leaflet-tile-pane { filter:brightness(.64) contrast(1.35) saturate(.7); }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     html,body { margin:0; height:100%; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
       background:var(--map-bg); color:var(--fg); overflow:hidden; }
@@ -1118,6 +1120,14 @@ body.calm[data-mode="nav"] #btnShareTrip { opacity:0; pointer-events:none; }
   function line(p) { var q = hsv(p); return fromHsv(q.h, q.s * 0.55, 0.12 + 0.5 * Math.pow(q.v, 3), p.a); }   // ketepuan .55: jalan oren tidak keperangan
   function textLight(p) { return out([p.r, p.g, p.b].map(function (x) { return 0.45 + 0.5 * (1 - x / 255); }), p.a); }
   function halo(p) { return out([p.r, p.g, p.b].map(function (x) { return 0.05 + 0.15 * x / 255; }), p.a); }
+  // Kecerahan peta malam pilihan pengguna: Gelap (×0.65) atau Cerah (tanah +18, jalan +36 supaya jalan lebih menonjol)
+  function bright(s, level, isLine) {
+    var m = /^rgba\((\d+),(\d+),(\d+),(.+)\)$/.exec(s);
+    if (!m || !level || level === 'normal') return s;
+    return 'rgba(' + [m[1], m[2], m[3]].map(function (x) {
+      return Math.max(0, Math.min(255, Math.round(level === 'dim' ? x * 0.65 : +x + (isLine ? 36 : 18))));
+    }).join(',') + ',' + m[4] + ')';
+  }
   function walk(v, f) {
     if (typeof v === 'string') { var p = parseColor(v); return p ? f(p) : v; }
     return Array.isArray(v) ? v.map(function (x) { return walk(x, f); }) : v;
@@ -1161,10 +1171,10 @@ body.calm[data-mode="nav"] #btnShareTrip { opacity:0; pointer-events:none; }
     return v;
   }
   window.__glColor = { walk: walk, fill: fill, line: line, textLight: textLight, halo: halo, routeSlot: routeSlot,
-    hiNightFill: hiNightFill, hiDayFill: hiDayFill, bigger: bigger };
+    hiNightFill: hiNightFill, hiDayFill: hiDayFill, bigger: bigger, bright: bright };
   // want: { dark, hi (penglihatan tinggi), drive (kurang serabut) } — disimpan supaya peta yang lambat dimuat turut memakainya
   window.__glStyle = function (patch) {
-    var want = window.__glWant = Object.assign({ dark: false, hi: false, drive: false }, window.__glWant, patch);
+    var want = window.__glWant = Object.assign({ dark: false, hi: false, drive: false, level: 'normal' }, window.__glWant, patch);
     if (window.__glMap) window.__glMap.restyle(want);
   };
   window.__glDark = function (on) { window.__glStyle({ dark: !!on }); };
@@ -1219,7 +1229,7 @@ body.calm[data-mode="nav"] #btnShareTrip { opacity:0; pointer-events:none; }
     var self = this, ml = this._ml, orig = this._orig = this._orig || {};
     this._run(function () {
       var done = self._done || (self._done = { dark: false, hi: false, drive: false });
-      var paint = done.dark !== want.dark || done.hi !== want.hi, drive = done.drive !== want.drive;
+      var paint = done.dark !== want.dark || done.hi !== want.hi || (want.dark && done.level !== want.level), drive = done.drive !== want.drive;
       if (!paint && !drive) return;
       // Warna hanya dilukis semula bila tema berubah (ratusan lapisan); mula/tamat navigasi hanya menyentuh tulisan
       ml.getStyle().layers.forEach(function (l) {
@@ -1232,11 +1242,12 @@ body.calm[data-mode="nav"] #btnShareTrip { opacity:0; pointer-events:none; }
           var f = want.dark
             ? (isText ? textLight : isHalo ? halo : isLine ? (want.hi ? hiNightLine : line) : (want.hi ? hiNightFill : fill))
             : (!want.hi || isText || isHalo || k === 'icon-color' ? null : isLine ? hiDayLine : hiDayFill);
+          if (f && want.dark && !isText && !isHalo) { var base = f; f = function (p) { return bright(base(p), want.level, isLine); }; }
           try { ml.setPaintProperty(l.id, k, f ? walk(orig[key], f) : orig[key]); } catch (e) { /* nilai tidak sah: biarkan */ }
         });
         if (drive) self._driveLayer(l, want.drive, orig);
       });
-      self._done = { dark: want.dark, hi: want.hi, drive: want.drive };
+      self._done = { dark: want.dark, hi: want.hi, drive: want.drive, level: want.level };
     });
     return this;
   };
@@ -1540,7 +1551,8 @@ const SETTINGS_DEFAULT = { units: 'km', wake: true, dark: 'auto', autoZoom: true
   voiceName: '', voiceMode: 'normal', volume: 1, avoidFerries: false, avoidHighways: false, speedLimit: -1,
   childReminder: false, mood: '🙂', trips: 0, syncPlaces: true, askStill: true, fasterRoute: true, travel: 'car',
   restRemind: true, rainAlert: true, prayerRemind: true, tripSuggest: true, textSize: 'normal', fuelL100: 7, fuelPrice: 1.99, tilt: true,
-  hiVis: true, lessClutter: true, speedTol: 0, hideBtns: false };
+  hiVis: true, lessClutter: true, speedTol: 0, hideBtns: false,
+  nightLevel: 'normal' };
 const S = Object.assign({}, SETTINGS_DEFAULT, getJSON('jk_settings', {}));
 /** Pastikan setiap tetapan bernilai sah (data dari telefon atau server tidak dipercayai bulat-bulat). */
 function validateSettings() {
@@ -1549,7 +1561,7 @@ function validateSettings() {
     S[k] = S[k].filter(t => Object.prototype.hasOwnProperty.call(TYPES, t));
   });
   const oneOf = (k, list) => { if (list.indexOf(S[k]) < 0) S[k] = SETTINGS_DEFAULT[k]; };
-  oneOf('speedTol', [0, 5, 10]); oneOf('units', ['km', 'mi']); oneOf('dark', ['auto', 'night', 'always', 'never']); oneOf('textSize', ['normal', 'large']);
+  oneOf('nightLevel', ['dim', 'normal', 'bright']); oneOf('speedTol', [0, 5, 10]); oneOf('units', ['km', 'mi']); oneOf('dark', ['auto', 'night', 'always', 'never']); oneOf('textSize', ['normal', 'large']);
   oneOf('carIcon', ['arrow', 'car', 'moto']); oneOf('vehicle', ['private', 'taxi', 'moto']);
   oneOf('voiceMode', ['normal', 'less', 'alerts', 'off']); oneOf('mood', MOODS); oneOf('travel', ['car', 'moto', 'walk']);
   ['alertDist', 'speedLimit', 'volume', 'trips', 'fuelL100', 'fuelPrice'].forEach(k => { if (typeof S[k] !== 'number' || !isFinite(S[k])) S[k] = SETTINGS_DEFAULT[k]; });
@@ -1802,6 +1814,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&am
 const EN = {
   'Beri amaran bila lebih': 'Warn when over by', 'Terus (2–3 km/j)': 'Right away (2–3 km/h)', '+5 km/j': '+5 km/h', '+10 km/j': '+10 km/h',
   'Sorok butang kecil semasa memandu': 'Hide small buttons while driving',
+  'Kecerahan peta malam': 'Night map brightness', 'Gelap': 'Dim', 'Cerah': 'Bright',
+  'Hanya bila peta digelapkan (Mod gelap). Cerah: jalan lebih mudah nampak.': 'Only when the map is darkened (Dark mode). Bright: roads are easier to see.',
   'Muncul semula bila anda sentuh skrin atau berhenti': 'They return when you touch the screen or stop',
   'Benarkan lokasi': 'Allow location', 'JomRoute perlukan lokasi anda untuk navigasi dan amaran di jalan.':
     'JomRoute needs your location for navigation and road alerts.',
@@ -2859,6 +2873,8 @@ const CHOICES = {
   dark: { title: 'Mod gelap',
     opts: [['auto', 'Ikut telefon'], ['night', 'Malam sahaja (Maghrib – Syuruk)'], ['always', 'Sentiasa'], ['never', 'Tidak pernah']],
     note: '"Ikut telefon" hanya menukar warna panel. Peta digelapkan untuk "Malam sahaja" dan "Sentiasa".' },
+  nightLevel: { title: 'Kecerahan peta malam', opts: [['dim', 'Gelap'], ['normal', 'Biasa'], ['bright', 'Cerah']],
+    note: 'Hanya bila peta digelapkan (Mod gelap). Cerah: jalan lebih mudah nampak.' },
   carIcon: { title: 'Ikon kenderaan', opts: [['arrow', 'Anak panah'], ['car', 'Kereta'], ['moto', 'Motosikal']] },
   fuelL100: { title: 'Penggunaan minyak', opts: [[0, 'Mati'], [5, '5 L / 100 km'], [6, '6 L / 100 km'], [7, '7 L / 100 km'],
     [8, '8 L / 100 km'], [10, '10 L / 100 km'], [12, '12 L / 100 km'], [15, '15 L / 100 km']],
@@ -3025,7 +3041,7 @@ const PAGES = {
       sub: 'wakeLock' in navigator ? '' : 'Pelayar ini tidak menyokong — tetapkan Auto-Lock: Never dalam Settings iPhone' })]) }),
 
   mapd: () => ({ title: 'Paparan peta', html:
-    list([choiceRow('dark', 'Mod gelap'),
+    list([choiceRow('dark', 'Mod gelap'), choiceRow('nightLevel', 'Kecerahan peta malam'),
       canRotate ? sRow({ toggle: 'northUp', label: 'Kekalkan utara di atas' }) : '',
       sRow({ toggle: 'autoZoom', label: 'Zum automatik', sub: 'Zum keluar bila laju, zum masuk dekat simpang' }),
       window.__WANT_GL !== undefined ? sRow({ toggle: 'vecMap', label: 'Peta vektor', sub: 'Tulisan peta sentiasa tegak. Mati = peta lama. Aplikasi dimuat semula.' }) : '',
@@ -3324,7 +3340,9 @@ function applyTheme() {
   const dk = m === 'always' || (m === 'night' && night);
   document.body.classList.toggle('dark-map', dk);
   document.body.classList.toggle('hi-vis', S.hiVis);
-  if (window.__glStyle) window.__glStyle({ dark: dk, hi: S.hiVis });
+  document.body.classList.toggle('night-dim', S.nightLevel === 'dim');
+  document.body.classList.toggle('night-bright', S.nightLevel === 'bright');
+  if (window.__glStyle) window.__glStyle({ dark: dk, hi: S.hiVis, level: S.nightLevel });
   clearTimeout(themeTimer); themeTimer = setTimeout(applyTheme, 300000); // semak semula setiap 5 minit (malam/siang)
 }
 function renderSpeedSign() {
@@ -3333,7 +3351,7 @@ function renderSpeedSign() {
   $('speedSign').style.display = lim && S.showSpeedo ? 'flex' : 'none';
 }
 function applySetting(k) {
-  if (k === 'dark') applyTheme();
+  if (k === 'dark' || k === 'nightLevel') applyTheme();
   if (k === 'lessClutter') syncDrive();
   if (k === 'hiVis') { applyTheme(); meMarker.setIcon(meIcon()); updateArrow(); if (state.routes.length) drawRoutes(); }
   if (k === 'textSize') document.body.classList.toggle('big-text', S.textSize === 'large');
@@ -3657,7 +3675,7 @@ function updateStreet() {
   const last = state.lastStreet;
   if (last && (Date.now() - last.t < 180000 || dist(me, last) < 300)) return;
   state.lastStreet = { lat: me.lat, lng: me.lng, t: Date.now() };
-  call('whereAmI', token, me.lat, me.lng).then(r => { state.street = fixRoad(r.road); setStreet(state.street); }).catch(() => {});
+  call('whereAmI', token, me.lat, me.lng).then(r => { state.street = fixRoad(r.road); state.streetAt = { lat: me.lat, lng: me.lng }; setStreet(state.street); }).catch(() => {});
 }
 // Google kadang memanjangkan "Jalan ST 1c/7" (kod kawasan) menjadi "Jalan Saint 1c/7". Hanya bila diikuti nombor,
 // supaya nama sebenar seperti "Jalan Saint Thomas" kekal.
@@ -3674,6 +3692,8 @@ document.addEventListener('pointerdown', () => {
   state.touchAt = Date.now();
   setTimeout(calmButtons, 400);   // selepas 'click', supaya sentuhan pertama tidak tertekan butang yang baru muncul
 }, true);
+// Semasa navigasi, nama dari server yang sudah > 300 m di belakang disorok (server hanya ditanya setiap >= 3 minit)
+function streetNear(name, at, me) { return name && at && me && dist(me, at) <= 300 ? name : ''; }
 function setStreet(s) { s = s || ''; if (state.streetShown !== s) { state.streetShown = s; $('street').textContent = s; } }
 
 // Server anggap pengguna aktif selama 180 s, dan had 'location' ialah 400/jam. Dahulu lokasi dihantar setiap 50 m —
@@ -4382,7 +4402,7 @@ function onNavTick() {
   let k = state.stepIdx;
   while (k + 1 < r.steps.length && r.steps[k + 1].at <= loc.along + 10) k++;
   state.stepIdx = k;
-  setStreet(r.steps[k].road || state.street);
+  setStreet(r.steps[k].road || streetNear(state.street, state.streetAt, state.me));
 
   // Arahan suara: 800 m (lebuh raya), 300 m dan "sekarang"
   const next = r.steps[k + 1];
