@@ -2141,9 +2141,9 @@ const EN = {
     'Pilihan ini menukar ikon kenderaan anda.']:
     'The Google route service in Apps Script has no special taxi or motorcycle mode, so routes are the same. ' +
     'This changes your vehicle icon.',
-  ['Warna laluan: 🔴 merah = sesak/kemalangan, 🟠 oren = perlahan (kerja jalan/kenderaan rosak), berdasarkan laporan pengguna. ' +
+  ['Warna laluan: 🔴 merah = sesak/kemalangan, 🟡 kuning = perlahan (kerja jalan/kenderaan rosak), berdasarkan laporan pengguna. ' +
     'Lewat keseluruhan dikira dari masa perjalanan Google.']:
-    'Route colours: 🔴 red = jam/accident, 🟠 orange = slow (road works/broken-down vehicle), based on user reports. ' +
+    'Route colours: 🔴 red = jam/accident, 🟡 yellow = slow (road works/broken-down vehicle), based on user reports. ' +
     'Overall delay comes from Google travel times.',
   ['Waze boleh mengawal Spotify dan app lain kerana ia app yang dipasang. ' +
     'Aplikasi web tidak boleh mengawal app lain, jadi butang di bawah hanya membuka app muzik.']:
@@ -2160,7 +2160,7 @@ const EN_RULES = [
   [/^🙏 (\d+) pemandu berterima kasih atas laporan anda \(\+(\d+) mata\)$/,
     m => '🙏 ' + m[1] + ' drivers thanked you for your reports (+' + m[2] + ' points)'],
   [/^⚠️ (\d+) kemalangan(?: · (.+))?$/, m => '⚠️ ' + m[1] + ' accident' + (m[1] === '1' ? '' : 's') + (m[2] ? ' · ' + tr(m[2]) : '')],
-  [/^🔴 sesak (.+)$/, m => '🔴 jam ' + m[1]], [/^🟠 perlahan (.+)$/, m => '🟠 slow ' + m[1]],
+  [/^🔴 sesak (.+)$/, m => '🔴 jam ' + m[1]], [/^🟡 perlahan (.+)$/, m => '🟡 slow ' + m[1]],
   [/^🌧️ Hujan lebat dijangka · (.+) di hadapan$/, m => '🌧️ Heavy rain expected · ' + m[1] + ' ahead'],
   [/^Tempat "(.+)" tidak dijumpai\. Ini hanya jalan yang paling hampir \(anggaran\)\.$/, m => 'Place "' + m[1] + '" was not found. This is only the nearest road (approximate).'],
   [/^👮 Kawasan sering ada polis · (.+)$/, m => '👮 Police often reported here · ' + m[1]], [/^📷 Kawasan sering ada kamera · (.+)$/, m => '📷 Speed cameras often reported here · ' + m[1]],
@@ -3056,7 +3056,7 @@ const PAGES = {
     list([sRow({ go: 'repTypes', label: 'Laporan', value: S.repTypes.length + ' / ' + Object.keys(TYPES).length }),
       sRow({ toggle: 'showSpeedo', label: 'Meter laju', sub: 'Tunjuk di peta' }),
       sRow({ toggle: 'showUsers', label: 'Tunjuk pengguna lain' })]) +
-    note('Warna laluan: 🔴 merah = sesak/kemalangan, 🟠 oren = perlahan (kerja jalan/kenderaan rosak), ' +
+    note('Warna laluan: 🔴 merah = sesak/kemalangan, 🟡 kuning = perlahan (kerja jalan/kenderaan rosak), ' +
       'berdasarkan laporan pengguna. Lewat keseluruhan dikira dari masa perjalanan Google.') }),
 
   repTypes: () => ({ title: 'Laporan di peta', html: note('Pilih jenis laporan yang dipaparkan di peta.') + list(typeRows('repTypes')) }),
@@ -4005,7 +4005,7 @@ function drawRoutes() {
 // back/fwd = berapa meter sebelum/selepas titik laporan diwarnakan (barisan kenderaan terbentuk di belakang).
 const JAM_TYPES = { SESAK: { lvl: 2, back: 500, fwd: 200 }, KEMALANGAN: { lvl: 2, back: 600, fwd: 50 },
   KERJA_JALAN: { lvl: 1, back: 250, fwd: 100 }, KENDERAAN_ROSAK: { lvl: 1, back: 250, fwd: 50 } };
-const JAM_COLOR = { 1: '#fb8c00', 2: '#e53935' };            // garisan peta
+const JAM_COLOR = { 1: '#ffd600', 2: '#9b0000' };            // garisan peta
 const JAM_TEXT = { 1: 'var(--t-orange)', 2: 'var(--t-red)' };  // teks (kontras mencukupi)
 
 function routeBox(r) {
@@ -4043,7 +4043,7 @@ function trafficSegs(r) {
 
 /**
  * Kesesakan automatik (seperti Waze): pengguna lain yang bergerak PERLAHAN ke arah yang SAMA di atas laluan.
- * ≥ 2 pengguna ≤ 20 km/j dalam 300 m → 🟠 perlahan; ≥ 3 pengguna semuanya ≤ 10 km/j → 🔴 sesak.
+ * ≥ 2 pengguna ≤ 20 km/j dalam 300 m → 🟡 perlahan; ≥ 3 pengguna semuanya ≤ 10 km/j → 🔴 sesak.
  * Arah wajib (lebuh raya dua hala: kesesakan di seberang tidak dikira). Kedudukan pengguna dikaburkan ~100 m.
  */
 function autoJams(r, box) {
@@ -4107,12 +4107,12 @@ function drawTraffic() {
   });
 }
 
-/** Ringkasan lewat akibat trafik (dari Google): 🟢 lancar / 🟠 / 🔴 +n min. */
+/** Ringkasan lewat akibat trafik (dari Google): 🟢 lancar / 🟡 / 🔴 +n min. */
 function delayInfo(sec) {           // { c: warna, t: teks } atau null
   if (sec == null || isNaN(sec)) return null;
   const m = Math.round(sec / 60);
   if (m < 2) return { c: 'var(--t-green)', t: '🟢 Trafik lancar' };
-  return { c: m >= 10 ? 'var(--t-red)' : 'var(--t-orange)', t: `${m >= 10 ? '🔴' : '🟠'} +${m} min akibat trafik` };
+  return { c: m >= 10 ? 'var(--t-red)' : 'var(--t-orange)', t: `${m >= 10 ? '🔴' : '🟡'} +${m} min akibat trafik` };
 }
 function delayHtml(sec) {
   const d = delayInfo(sec);
@@ -4124,7 +4124,7 @@ function navTrafficInfo(r, frac) {
   const j = state.jamAhead;
   if (j) {
     const word = j.lvl > 1 ? 'Sesak' : 'Perlahan';
-    return { c: JAM_TEXT[j.lvl], t: `${j.lvl > 1 ? '🔴' : '🟠'} ${j.d > 0 ? word + ' dalam ' + fmtDist(j.d) : word + ' di sini'}` };
+    return { c: JAM_TEXT[j.lvl], t: `${j.lvl > 1 ? '🔴' : '🟡'} ${j.d > 0 ? word + ' dalam ' + fmtDist(j.d) : word + ' di sini'}` };
   }
   const delay = r.fresh ? r.fresh.delay : r.delaySec;
   return delay == null ? null : delayInfo(delay * (r.fresh ? freshRatio(r) : frac));
@@ -4145,7 +4145,7 @@ function jamSummary(r) {
   const parts = [];
   if (acc) parts.push(`⚠️ ${acc} kemalangan`);
   if (red) parts.push(`🔴 sesak ${fmtDist(red)}`);
-  else if (orange) parts.push(`🟠 perlahan ${fmtDist(orange)}`);
+  else if (orange) parts.push(`🟡 perlahan ${fmtDist(orange)}`);
   return parts.join(' · ');
 }
 
@@ -4465,7 +4465,7 @@ function checkJams(r, along) {
   if (d > warnM || jam.ids.every(id => said.has(id))) return;
   jam.ids.forEach(id => { said.add(id); state.alerted.add(id); });
   const red = jam.lvl > 1, sd = d >= 50 ? sayDist(d) : '';
-  toast(`${red ? '🔴 Kesesakan' : '🟠 Trafik perlahan'} ${d >= 50 ? 'dalam ' + fmtDist(d) : 'di kawasan ini'}`, true);
+  toast(`${red ? '🔴 Kesesakan' : '🟡 Trafik perlahan'} ${d >= 50 ? 'dalam ' + fmtDist(d) : 'di kawasan ini'}`, true);
   speak(VOICE[voiceLang][red ? 'jam' : 'slow'](sd), 'hazard');
 }
 
