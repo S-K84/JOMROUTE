@@ -2588,7 +2588,7 @@ function onLongPress(ll) {
   // Nama jalan (jika ada) — hanya untuk paparan; koordinat tepat yang dipilih pengguna dikekalkan
   pl.named = token && !offline ? call('whereAmI', token, ll.lat, ll.lng).then(r => {
     if (state.lpPlace !== pl || !r || !r.road) return;
-    pl.title = String(r.road).slice(0, 80);
+    pl.title = fixRoad(r.road).slice(0, 80);
     if (state.lpPopupObj && state.lpPopupObj.isOpen()) state.lpPopupObj.setContent(lpPopup(pl));
   }).catch(() => {}) : null;
 }
@@ -3661,8 +3661,11 @@ function updateStreet() {
   const last = state.lastStreet;
   if (last && (Date.now() - last.t < 180000 || dist(me, last) < 300)) return;
   state.lastStreet = { lat: me.lat, lng: me.lng, t: Date.now() };
-  call('whereAmI', token, me.lat, me.lng).then(r => { state.street = r.road || ''; setStreet(state.street); }).catch(() => {});
+  call('whereAmI', token, me.lat, me.lng).then(r => { state.street = fixRoad(r.road); setStreet(state.street); }).catch(() => {});
 }
+// Google kadang memanjangkan "Jalan ST 1c/7" (kod kawasan) menjadi "Jalan Saint 1c/7". Hanya bila diikuti nombor,
+// supaya nama sebenar seperti "Jalan Saint Thomas" kekal.
+function fixRoad(s) { return String(s || '').replace(/\bSaint(?= ?\d)/g, 'ST'); }
 function setStreet(s) { s = s || ''; if (state.streetShown !== s) { state.streetShown = s; $('street').textContent = s; } }
 
 // Server anggap pengguna aktif selama 180 s, dan had 'location' ialah 400/jam. Dahulu lokasi dihantar setiap 50 m —
