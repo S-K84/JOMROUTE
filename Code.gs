@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.25-e';
+const APP_VERSION = '2026.12.25-f';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1394,6 +1394,9 @@ const DIRECTION_WORDS_ = new RegExp('^(' + [
  * Nama jalan/destinasi = kumpulan teks tebal terakhir yang bukan kata arah.
  * Teks tebal yang hanya dipisahkan oleh "/" atau "," digabung (cth. "E6 ELITE / Bandar Serenia").
  */
+// Nombor susur keluar bulatan ("take the <b>2nd</b> exit") bukan nama jalan; tanpa nama, klien memaparkan ayat penuh.
+const EXIT_ORDINAL_ = /^(\d+(st|nd|rd|th)|ke-?\d+|pertama|kedua|ketiga|keempat|kelima)$/i;
+
 function roadName_(html) {
   const main = html.replace(/<div[^>]*>[\s\S]*$/, ''); // buang nota tambahan (cth. "Destinasi di kiri")
   const re = /<b>([\s\S]*?)<\/b>/g;
@@ -1401,7 +1404,7 @@ function roadName_(html) {
   let m, lastEnd = -1;
   while ((m = re.exec(main))) {
     const txt = stripHtml_(m[1]);
-    if (!txt || DIRECTION_WORDS_.test(txt)) { lastEnd = -1; continue; }
+    if (!txt || DIRECTION_WORDS_.test(txt) || EXIT_ORDINAL_.test(txt)) { lastEnd = -1; continue; }
     const gap = lastEnd >= 0 ? main.slice(lastEnd, m.index) : null;
     if (gap !== null && /^\s*[\/,]\s*$/.test(gap)) groups[groups.length - 1].push(txt);
     else groups.push([txt]);
