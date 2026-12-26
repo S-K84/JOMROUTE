@@ -481,7 +481,7 @@
     .plan-note { margin:4px 4px 0; font-weight:700; }
     .route-head .pv-btn { margin-left:auto; min-height:40px; padding:6px 12px; font-size:15px; white-space:nowrap; flex:none; }
     /* skrin pendek (landskap): tiada ruang, butang Mula mesti kelihatan. Rancang waktu bertolak dibuat dalam potret */
-    @media (orientation: landscape) and (max-height: 520px) { .plan-row, .plan-note, .plan-note + .pop-muted, .eta-note { display:none; } }
+    @media (orientation: landscape) and (max-height: 520px) { .plan-btn, .plan-row, .plan-note, .plan-note + .pop-muted, .eta-note { display:none; } }
     .hs { background:var(--sheet); border-radius:14px; padding:6px 12px; margin:0 0 6px; }
     .hs-step { display:flex; gap:12px; align-items:flex-start; padding:8px 0; font-size:15px; line-height:1.4; }
     .hs-step .n { flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#000; font-style:normal;
@@ -4247,18 +4247,21 @@ function renderRouteChoices() {
     ${tnote ? `<div class="pop-muted" style="margin:2px 4px 4px">${tnote}</div>` : ''}
     ${myEta() !== 1 ? '<div class="pop-muted eta-note" style="margin:2px 4px">🧭 Masa dilaraskan ikut cara anda</div>' : ''}
     <div class="route-list">${cards}</div>
-    <div class="plan-row"><label for="arriveAt">Nak sampai pukul</label>
+    ${state.planOpen || state.plan ? `<div class="plan-row"><label for="arriveAt">Nak sampai pukul</label>
       <input type="time" id="arriveAt" value="${esc(state.arriveHhmm || '')}">
       <button class="btn btn-soft" onclick="planDeparture()">Bila bertolak?</button></div>
-    ${planNote()}
+    ${planNote()}` : ''}
     <div class="route-foot">
       <button class="round" onclick="favDest(this)" aria-label="Kegemaran" style="color:${isFav ? '#ffb300' : 'inherit'}">${ICON.star}</button>
       <button class="round" onclick="shareDest()" aria-label="Kongsi ke WhatsApp">${ICON.share}</button>
       ${S.travel === 'walk' ? '' : `<button class="btn btn-soft" onclick="toggleToll()">${
         store.get('jk_tol') === '1' ? '✓ Elak tol' : 'Elak tol'}</button>`}
+      <button class="round plan-btn" onclick="togglePlan()" aria-label="Bila bertolak?" aria-expanded="${!!(state.planOpen || state.plan)}">⏰</button>
       <button class="btn btn-accent" onclick="startNav()">Mula</button>
     </div>`);
 }
+/** Baris "Nak sampai pukul" hanya dibuka bila diminta: panel tidak bertambah tinggi (pop-up & peta perlukan ruang). */
+function togglePlan() { state.planOpen = !(state.planOpen || state.plan); if (!state.planOpen) dropPlan(); renderRouteChoices(); }
 
 /** Laluan / mod berubah: kiraan bertolak lama (dan peringatannya) tidak sah lagi. */
 function dropPlan() { if (state.plan) { state.plan = null; store.del('jk_depart'); } }

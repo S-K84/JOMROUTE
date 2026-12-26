@@ -101,7 +101,9 @@ for (const file of FILES) {
       await page.click('[onclick="startPreview()"]');
       await page.waitForFunction(() => state.preview && $('pvRoad'));
       await page.click('[onclick="stopPreview(true)"]');
-      await page.waitForFunction(() => !state.preview && $('arriveAt'));
+      await page.waitForFunction(() => !state.preview && document.querySelector('#panel .plan-btn'));
+      assert.strictEqual(await page.evaluate(() => !!$('arriveAt')), false);   // tertutup: panel tidak bertambah tinggi
+      await page.click('#panel .plan-btn'); await page.waitForSelector('#arriveAt');
       await page.evaluate(() => { state.arriveHhmm = '23:59'; return planDeparture(); });
       await page.waitForFunction(() => /Bertolak/.test($('panel').textContent));
       await page.evaluate(() => { setS('colorSafe', true); setS('etaCar', [1.2, 1.2, 1.2]); renderRouteChoices(); setVoiceLang('en'); });
