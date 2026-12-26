@@ -37,3 +37,13 @@ test('laluan yang keluar ikut susur mendapat had susur itu', () => {
   const iv = ctx.speedIntervals(r, ways, 0, r.cum[r.cum.length - 1]);
   assert.strictEqual(ctx.speedAt(iv, r.cum[r.cum.length - 1] - 100), 60);
 });
+
+// Polyline Google boleh teranjak beberapa meter dari geometri OSM; setiap susur diuji berasingan.
+for (const [nama, susur] of [['keluar', KELUAR], ['masuk', MASUK]]) {
+  test(`susur ${nama} diabaikan walaupun laluan teranjak sehingga 12 m`, () => {
+    for (let m = -12; m <= 12; m += 2) {
+      const r = route(UTARA.map(p => [p[0], p[1] + m / 111200]));
+      assert.deepStrictEqual(hadSepanjang(r, R29.concat(susur)), [80], `anjakan ${m} m`);
+    }
+  });
+}
