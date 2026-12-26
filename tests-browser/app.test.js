@@ -106,7 +106,7 @@ for (const file of FILES) {
       await page.waitForFunction(() => /Bertolak/.test($('panel').textContent));
       await page.evaluate(() => { setS('colorSafe', true); setS('etaCar', [1.2, 1.2, 1.2]); renderRouteChoices(); setVoiceLang('en'); });
       await wait(page, 100);
-      assert.match(await page.textContent('#panel'), /Time adjusted to your driving[\s\S]*Preview/);
+      assert.match(await page.textContent('#panel'), /Preview[\s\S]*Time adjusted to your driving/);
       await page.evaluate(() => cancelRoute());
       assert.deepStrictEqual(errors, []);
     } finally { await close(); }

@@ -479,6 +479,9 @@
     .plan-row input { font:inherit; min-height:44px; padding:6px 10px; border-radius:12px; border:1px solid var(--muted); background:var(--sheet); color:var(--fg); }
     .plan-row .btn { min-height:44px; padding:8px 14px; }
     .plan-note { margin:4px 4px 0; font-weight:700; }
+    .route-head .pv-btn { margin-left:auto; min-height:40px; padding:6px 12px; font-size:15px; white-space:nowrap; flex:none; }
+    /* skrin pendek (landskap): tiada ruang, butang Mula mesti kelihatan. Rancang waktu bertolak dibuat dalam potret */
+    @media (orientation: landscape) and (max-height: 520px) { .plan-row, .plan-note, .plan-note + .pop-muted, .eta-note { display:none; } }
     .hs { background:var(--sheet); border-radius:14px; padding:6px 12px; margin:0 0 6px; }
     .hs-step { display:flex; gap:12px; align-items:flex-start; padding:8px 0; font-size:15px; line-height:1.4; }
     .hs-step .n { flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#000; font-style:normal;
@@ -4238,15 +4241,15 @@ function renderRouteChoices() {
     : S.travel === 'walk' ? 'Laluan pejalan kaki. Amaran laporan trafik dimatikan.' : '';
   showPanel(`<span class="handle"></span>
     <div class="route-head"><h3>${esc((state.dest && state.dest.title) || 'Destinasi')}</h3>
+      <button class="btn btn-soft pv-btn" onclick="startPreview()">▶ Pratonton</button>
       <button class="round" onclick="cancelRoute()" aria-label="Tutup">${ICON.x}</button></div>
     <div class="seg2 travel-seg" role="group" aria-label="Mod perjalanan" style="margin:2px 0 4px">${travel}</div>
     ${tnote ? `<div class="pop-muted" style="margin:2px 4px 4px">${tnote}</div>` : ''}
-    ${myEta() !== 1 ? '<div class="pop-muted" style="margin:2px 4px">🧭 Masa dilaraskan ikut cara anda</div>' : ''}
+    ${myEta() !== 1 ? '<div class="pop-muted eta-note" style="margin:2px 4px">🧭 Masa dilaraskan ikut cara anda</div>' : ''}
     <div class="route-list">${cards}</div>
     <div class="plan-row"><label for="arriveAt">Nak sampai pukul</label>
       <input type="time" id="arriveAt" value="${esc(state.arriveHhmm || '')}">
-      <button class="btn btn-soft" onclick="planDeparture()">Bila bertolak?</button>
-      <button class="btn btn-soft" onclick="startPreview()">▶ Pratonton</button></div>
+      <button class="btn btn-soft" onclick="planDeparture()">Bila bertolak?</button></div>
     ${planNote()}
     <div class="route-foot">
       <button class="round" onclick="favDest(this)" aria-label="Kegemaran" style="color:${isFav ? '#ffb300' : 'inherit'}">${ICON.star}</button>
