@@ -142,3 +142,29 @@ test('pemilik tidak dihadkan oleh had laluan peribadi (15/sejam, 45/6 jam) semas
   for (let i = 0; i < 15; i++) assert.strictEqual(other.route(NEAR, KL), 'OK');
   assert.match(other.route(NEAR, KL), /Terlalu banyak/);
 });
+
+// Rakaman 26 Dis 2026: pil tunjuk "Jalan Bunga Raya 1" sepanjang ~3 km di Route 32 — itu nama selepas "toward", bukan jalan yang dilalui.
+test('langkah laluan: "here" = jalan yang dilalui, bukan nama selepas "toward" / "menuju" atau nombor susur keluar', () => {
+  const step = html => ({ html_instructions: html, distance: { text: '4.9 km', value: 4900 }, start_location: { lat: 3.2, lng: 101.7 }, maneuver: '' });
+  const kes = [
+    ['Head <b>east</b> on <b>Jalan Labohan Dagang - Nilai</b>/<wbr/><b>Route 32</b> toward <b>Jalan Bunga Raya 1</b>', 'Route 32'],   // "/<wbr/>": roadName_ sedia ada ambil nama terakhir
+    ['Menghala ke arah <b>timur</b> di <b>Route 32</b> menuju <b>Jalan Bunga Raya 1</b>', 'Route 32'],
+    ['Head <b>east</b> toward <b>Jalan Bunga Raya 1</b>', ''],
+    ['Take exit <b>10</b> toward <b>Nilai</b>', ''],
+    ['At the roundabout, take the <b>2nd</b> exit onto <b>Persiaran Negeri</b><div style="font-size:0.9em">Destination will be on the left</div>', 'Persiaran Negeri']
+  ];
+  const env = setup(() => ({ status: 'OK', routes: [{ summary: 'E2', overview_polyline: { points: '_p~iF~ps|U' },
+    legs: [{ distance: { text: '10 km', value: 10000 }, duration: { text: '9 min', value: 540 }, steps: kes.map(k => step(k[0])) }] }] }));
+  const st = env.ctx.getRoute('g_t', NEAR, { lat: 2.8, lng: 101.8 }, {})[0].steps;
+  assert.deepStrictEqual(st.map(s => s.here), kes.map(k => k[1]));
+  assert.strictEqual(st[0].road, 'Jalan Bunga Raya 1');   // banner & app biasa tidak berubah
+});
+
+test('saluran uji: pil nama jalan guna "here"; laluan tanpa "here" kekal guna "road"', () => {
+  const s = require('./helpers').clientScript('IndexUji.html'), ctx = {};
+  require('vm').runInNewContext(s.match(/function stepStreet\([^)]*\) \{.*\}/)[0] + ';this.f = stepStreet;', ctx);
+  assert.strictEqual(ctx.f({ road: 'Jalan Bunga Raya 1', here: 'Route 32' }), 'Route 32');
+  assert.strictEqual(ctx.f({ road: 'Nilai', here: '' }), '');   // kosong -> nama dari server (streetNear) mengambil alih
+  assert.strictEqual(ctx.f({ road: 'Jalan A' }), 'Jalan A');
+  assert.match(s, /setStreet\(stepStreet\(r\.steps\[k\]\) \|\| streetNear\(/);
+});
