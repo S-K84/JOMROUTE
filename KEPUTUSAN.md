@@ -164,3 +164,5 @@ diatasi oleh catatan yang lebih baharu.
 - Kini guna `here` (`stepStreet`); langkah tanpa nama mengekalkan nama sebelumnya. `Index.html` tidak disentuh.
 - **`-a` TIDAK menyelesaikan** (rakaman iPhone IMG_2142: masih "Kuantan"), jadi `here` sendiri = "Kuantan".
   `2026.12.27-b` (uji): Pratonton turut memaparkan ayat arahan asal, untuk diagnostik. Buang selepas punca dibaiki.
+- **Punca (rakaman 27 Dis):** "Merge onto E8 via the ramp to Kuantan". `2026.12.27-c`: `NOT_HERE_` turut buang "via the ramp to X";
+  diagnostik dibuang. Di server, jadi pil nama jalan app biasa turut dibetulkan. Belum disahkan di telefon.

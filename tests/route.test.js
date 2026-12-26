@@ -75,6 +75,15 @@ test('papan tanda "Nifai" dalam arahan Google dibetulkan kepada "Nilai" (teks ba
   assert.strictEqual(st[1].road, 'Nilai');
 });
 
+test('"Merge onto E8 via the ramp to Kuantan": jalan semasa E8, bukan destinasi', () => {
+  const step = html => ({ html_instructions: html, distance: { text: '200 km', value: 200000 }, start_location: { lat: 3.2, lng: 101.7 } });
+  const env = setup(() => ({ status: 'OK', routes: [{ summary: 'E8', overview_polyline: { points: '_p~iF~ps|U' },
+    legs: [{ distance: { text: '10 km', value: 10000 }, duration: { text: '9 min', value: 540 },
+      steps: [step('Merge onto <b>E8</b> via the ramp to <b>Kuantan</b>'), step('Merge onto <b>E8</b> via the ramp on the <b>left</b> to <b>Kuantan</b>')] }] }] }));
+  const st = env.ctx.getRoute('g_t', NEAR, { lat: 3.8, lng: 103.3 }, {})[0].steps;
+  assert.deepStrictEqual([st[0].here, st[1].here, st[0].road], ['E8', 'E8', 'Kuantan']);
+});
+
 test('bulatan: nombor susur keluar ("2nd", "ke-2") bukan nama jalan, supaya banner memaparkan ayat penuh', () => {
   const step = html => ({ html_instructions: html, distance: { text: '1.4 km', value: 1400 }, start_location: { lat: 3.2, lng: 101.7 }, maneuver: 'roundabout-left' });
   const env = setup(() => ({ status: 'OK', routes: [{ summary: 'E2', overview_polyline: { points: '_p~iF~ps|U' },

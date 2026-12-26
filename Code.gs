@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.27-b';
+const APP_VERSION = '2026.12.27-c';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1401,7 +1401,7 @@ const DIRECTION_WORDS_ = new RegExp('^(' + [
 const EXIT_ORDINAL_ = /^(\d+(st|nd|rd|th)|ke-?\d+|pertama|kedua|ketiga|keempat|kelima)$/i;
 // Nama selepas "toward" / "menuju" / papan tanda, dan nombor susur keluar, BUKAN jalan yang sedang dilalui (rakaman 26 Dis 2026: pil
 // tunjuk "Jalan Bunga Raya 1" di Route 32). Dibuang sebelum roadName_ untuk medan `here`; `road` (banner) tidak berubah.
-const NOT_HERE_ = /(toward|towards|menuju|ke arah|signs for|exit|susur keluar)\s+<b>[\s\S]*?<\/b>(\s*[\/,]\s*(<wbr\s*\/?>)?<b>[\s\S]*?<\/b>)*/gi;
+const NOT_HERE_ = /(toward|towards|menuju|ke arah|signs for|exit|susur keluar|via the ramp(?:\s+on the (?:<b>)?(?:left|right)(?:<\/b>)?)?\s+to)\s+<b>[\s\S]*?<\/b>(\s*[\/,]\s*(<wbr\s*\/?>)?<b>[\s\S]*?<\/b>)*/gi;
 
 function roadName_(html) {
   const main = html.replace(/<div[^>]*>[\s\S]*$/, ''); // buang nota tambahan (cth. "Destinasi di kiri")
