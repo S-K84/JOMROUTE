@@ -1834,6 +1834,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&am
 // setiap teks yang dipaparkan diterjemah (kamus frasa + corak untuk teks bernombor). Teks pengguna (nama tempat,
 // komen) tidak berada dalam kamus, jadi kekal seperti asal. Terjemahan hanya menukar teks — tiada HTML disuntik.
 const EN = {
+  'Warna laluan: ⛔ hitam = sesak/kemalangan, 🔶 kuning = perlahan (kerja jalan/kenderaan rosak), berdasarkan laporan pengguna.':
+    'Route colours: ⛔ black = jam/accident, 🔶 yellow = slow (road works/broken-down vehicle), based on user reports.',
   'Mod buta warna': 'Colour-blind mode', 'Trafik: kuning = perlahan, hitam = sesak': 'Traffic: yellow = slow, black = jam',
   'Masa tiba ikut cara saya': 'Arrival time from my driving', 'Dilaraskan selepas 3 perjalanan (lebih 10 minit)': 'Adjusts after 3 trips (over 10 minutes)',
   'Trafik lancar': 'Traffic is light', 'Masa dilaraskan ikut cara anda': 'Time adjusted to your driving', 'Nak sampai pukul': 'Arrive by',
@@ -2186,7 +2188,7 @@ const EN = {
 };
 // Corak untuk teks bernombor / berstruktur. Fungsi menerima padanan; tr() menterjemah bahagian dalam.
 const EN_RULES = [
-  [/^Bertolak pukul (.+)$/, m => 'Leave at ' + tr(m[1])], [/^Bertolak sekarang\. Anggaran tiba (.+)$/, m => 'Leave now. Estimated arrival ' + tr(m[1])],
+  [/^Bertolak esok pukul (.+)$/, m => 'Leave tomorrow at ' + tr(m[1])], [/^Bertolak pukul (.+)$/, m => 'Leave at ' + tr(m[1])], [/^Bertolak sekarang\. Anggaran tiba (.+)$/, m => 'Leave now. Estimated arrival ' + tr(m[1])],
   [/^(\d+) mata · (\d+) laporan · (.+)$/, m => m[1] + ' points · ' + m[2] + ' reports · ' + tr(m[3])],
   [/^🙏 (\d+) pemandu berterima kasih atas laporan anda \(\+(\d+) mata\)$/,
     m => '🙏 ' + m[1] + ' drivers thanked you for your reports (+' + m[2] + ' points)'],
@@ -2331,10 +2333,10 @@ function syncDrive() {
 /** Nama jalan yang dilalui laluan, untuk mewarnakan labelnya ("A / B" dipecah; "Route 32" juga sebagai ref "32"). */
 function routeNames(r) {
   const out = [];
-  ((r && r.steps) || []).forEach(st => [st.road, st.here].forEach(n => String(n || '').split(' / ').forEach(x => {
+  ((r && r.steps) || []).forEach(st => String(stepStreet(st) || '').split(' / ').forEach(x => {   // `road` boleh nama "menuju"
     const m = /^(?:Route|Laluan) ([A-Z]{0,3}\d+)$/.exec(x);
     [x, m && m[1]].forEach(v => { if (v && out.indexOf(v) < 0) out.push(v); });
-  })));
+  }));
   return out;
 }
 // Tukar pemboleh ubah CSS HANYA bila nilainya berubah. Menulis nilai yang sama setiap saat memaksa iPhone (WebKit)
@@ -3101,7 +3103,7 @@ const PAGES = {
     list([sRow({ go: 'repTypes', label: 'Laporan', value: S.repTypes.length + ' / ' + Object.keys(TYPES).length }),
       sRow({ toggle: 'showSpeedo', label: 'Meter laju', sub: 'Tunjuk di peta' }),
       sRow({ toggle: 'showUsers', label: 'Tunjuk pengguna lain' })]) +
-    note('Warna laluan: 🔴 merah = sesak/kemalangan, 🟡 kuning = perlahan (kerja jalan/kenderaan rosak), ' +
+    note(S.colorSafe ? SAFE_NOTE : 'Warna laluan: 🔴 merah = sesak/kemalangan, 🟡 kuning = perlahan (kerja jalan/kenderaan rosak), ' +
       'berdasarkan laporan pengguna. Lewat keseluruhan dikira dari masa perjalanan Google.') }),
 
   repTypes: () => ({ title: 'Laporan di peta', html: note('Pilih jenis laporan yang dipaparkan di peta.') + list(typeRows('repTypes')) }),
@@ -3802,7 +3804,7 @@ async function refresh() {
     drawReports(); drawUsers(state.users);
     checkHazards();
     if (state.routes.length) drawTraffic();
-    if (state.routes.length && !state.navigating) renderRouteChoices();
+    if (state.routes.length && !state.navigating && document.activeElement !== $('arriveAt')) renderRouteChoices();   // pemilih masa iPhone jangan ditutup
   } catch (e) {
     console.warn(e);
     // Server penuh / had kuota → beri ruang: tangguh segar seterusnya 30 s, 60 s, sehingga 2 minit
@@ -3969,7 +3971,7 @@ function routeOpts() {
 
 async function planRoute(dest, silent) {
   if (!state.me) { toast('Lokasi anda belum diketahui.'); return; }
-  if (!silent) stopPreview();
+  if (!silent) { stopPreview(); dropPlan(); }
   state.dest = dest;
   if (state.destMarker) state.destMarker.remove();
   state.destMarker = L.marker([dest.lat, dest.lng], { icon: L.divIcon({ className: '', iconSize: [36, 44], iconAnchor: [18, 42],
@@ -4048,7 +4050,7 @@ function drawRoutes() {
     const line = L.polyline(r.pts.map(p => [p.lat, p.lng]), {
       color: sel ? (S.hiVis ? '#b366ff' : '#33ccff') : '#90a4ae', weight: sel ? 8 : 6, opacity: sel ? .95 : .7, renderer: lineRenderer
     }).addTo(map);
-    line.on('click', () => { state.selRoute = i; drawRoutes(); renderRouteChoices(); });
+    line.on('click', () => { stopPreview(); pickRoute(i); });
     if (sel) { state.routeLayers.unshift(line); state.routeLayers.push(casing); } // laluan dipilih sentiasa di indeks 0
     else { line.bringToBack(); state.routeLayers.push(line); }
   });
@@ -4063,6 +4065,7 @@ const JAM_COLOR = { 1: '#ffd600', 2: '#9b0000' };            // garisan peta
 const JAM_TEXT = { 1: 'var(--t-orange)', 2: 'var(--t-red)' };  // teks (kontras mencukupi)
 // Mod buta warna: beza KECERAHAN (kuning lawan hitam) dan BENTUK ikon, bukan merah lawan hijau
 const SAFE_COLOR = { 1: '#ffd600', 2: '#111111' };
+const SAFE_NOTE = 'Warna laluan: ⛔ hitam = sesak/kemalangan, 🔶 kuning = perlahan (kerja jalan/kenderaan rosak), berdasarkan laporan pengguna.';
 const jamText = lvl => S.colorSafe && lvl > 1 ? 'var(--fg)' : JAM_TEXT[lvl];
 const jamIcon = lvl => (S.colorSafe ? ['✅', '🔶', '⛔'] : ['🟢', '🟡', '🔴'])[lvl];
 
@@ -4254,7 +4257,9 @@ function renderRouteChoices() {
     </div>`);
 }
 
-function pickRoute(i) { state.plan = null; state.selRoute = i; drawRoutes(); renderRouteChoices(); }
+/** Laluan / mod berubah: kiraan bertolak lama (dan peringatannya) tidak sah lagi. */
+function dropPlan() { if (state.plan) { state.plan = null; store.del('jk_depart'); } }
+function pickRoute(i) { dropPlan(); state.selRoute = i; drawRoutes(); renderRouteChoices(); }
 
 // ------------------------------------------------------------ Bila patut bertolak
 const PLAN_LATE_MS = 30 * 60000;
@@ -4270,7 +4275,8 @@ function planNote() {
   if (!p || !state.dest || !samePlace(p.dest, state.dest)) return '';
   if (p.busy) return '<div class="plan-note">Mengira masa bertolak…</div>';
   if (p.leaveAt <= p.madeAt) return `<div class="plan-note">Bertolak sekarang. Anggaran tiba ${clock(p.madeAt + p.sec * 1000)}</div>`;
-  return `<div class="plan-note">Bertolak pukul ${clock(p.leaveAt)}</div>
+  const tomorrow = new Date(p.leaveAt).toDateString() !== new Date(p.madeAt).toDateString();
+  return `<div class="plan-note">Bertolak ${tomorrow ? 'esok ' : ''}pukul ${clock(p.leaveAt)}</div>
     <div class="pop-muted" style="margin:2px 4px">${p.forecast ? 'Ikut ramalan trafik Google.' : 'Tiada ramalan trafik untuk waktu itu.'} Biarkan app terbuka untuk peringatan.</div>`;
 }
 async function planDeparture() {
@@ -4315,6 +4321,10 @@ $('panel').addEventListener('input', e => { if (e.target.id === 'arriveAt') stat
 
 // ------------------------------------------------------------ Pratonton laluan (lalu laju atas garis laluan)
 const PREVIEW_MS = 20000;
+/** Arah kamera meluncur ke arah jalan (angDiff(dari, ke) = ke − dari). */
+const previewBearing = (prev, want) => prev == null ? want : (prev + angDiff(prev, want) * 0.08 + 360) % 360;
+/** Laluan panjang dizum keluar, supaya jubin sempat dimuat (16 untuk ≤ 8 km, hingga 12). */
+const previewZoom = total => Math.round(Math.max(12, Math.min(16, 16 - Math.log2(total / 8000))));
 function startPreview() {
   const r = state.routes[state.selRoute]; if (!r || state.navigating || r.pts.length < 2) return;
   stopPreview();
@@ -4329,10 +4339,10 @@ function startPreview() {
     const a = slicePts(r, d, d)[0], e = Math.min(r.total, d + 200), b = slicePts(r, e, e)[0];
     if (canRotate && e > d) {
       const want = bearing({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] });
-      pv.brg = pv.brg == null ? want : pv.brg + angDiff(want, pv.brg) * 0.08;
+      pv.brg = previewBearing(pv.brg, want);
       map.setBearing((360 - pv.brg + 720) % 360);
     }
-    map.setView(L.latLng(a[0], a[1]), 16, { animate: false });
+    map.setView(L.latLng(a[0], a[1]), previewZoom(r.total), { animate: false });
     let st = null; r.steps.forEach(x => { if (x.at <= d) st = x; });
     const el = $('pvRoad'); if (el) setText(el, st ? stepLabel(st) : '');
     if (k < 1) pv.raf = requestAnimationFrame(tick); else pv.done = setTimeout(() => stopPreview(true), 1500);

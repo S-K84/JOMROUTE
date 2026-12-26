@@ -51,10 +51,12 @@ test('ETA ikut cara sendiri: perlu 3 perjalanan, median, dihadkan 0.8–1.3; per
 });
 
 test('nama jalan laluan: "A / B" dipecah, "Route 32" turut jadi ref "32", tiada pendua', () => {
-  const { f } = run(fn('routeNames') + ';this.f = routeNames;', {});
-  assert.deepStrictEqual(Array.from(f({ steps: [{ road: 'Route 32', here: 'Route 32' }, { road: 'E6 / Jalan Ampang', here: '' }] })),
+  const { f } = run(s.match(/function stepStreet\(st\).*\n/)[0] + fn('routeNames') + ';this.f = routeNames;', {});
+  assert.deepStrictEqual(Array.from(f({ steps: [{ road: 'Route 32', here: 'Route 32' }, { road: 'E6 / Jalan Ampang' }] })),
     ['Route 32', '32', 'E6', 'Jalan Ampang']);
   assert.deepStrictEqual(Array.from(f(undefined)), []);
+  // nama "menuju" dalam `road` tidak diwarnakan bila `here` ada
+  assert.deepStrictEqual(Array.from(f({ steps: [{ road: 'Jalan Bunga Raya 1', here: 'Route 32' }] })), ['Route 32', '32']);
 });
 
 test('mod buta warna: warna trafik berbeza kecerahan, ikon berbeza bentuk, dan diterjemah', () => {
@@ -66,6 +68,18 @@ test('mod buta warna: warna trafik berbeza kecerahan, ikon berbeza bentuk, dan d
   assert.deepStrictEqual([0, 1, 2].map(ctx.jamIcon), ['✅', '🔶', '⛔']);
   ctx.S.colorSafe = false;
   assert.deepStrictEqual([0, 1, 2].map(ctx.jamIcon), ['🟢', '🟡', '🔴']);
+});
+
+test('pratonton: kamera menuju arah jalan selepas selekoh (termasuk melintasi utara), zum ikut panjang laluan', () => {
+  const line = re => { const m = s.match(re); assert.ok(m, String(re)); return m[0].replace('const', 'var'); };
+  const ctx = run(line(/const angDiff = .*\n/) + line(/const previewBearing = .*\n/) + line(/const previewZoom = .*\n/), {});
+  [[0, 90], [350, 80], [10, 280]].forEach(([from, want]) => {
+    let b = from;
+    for (let i = 0; i < 120; i++) b = ctx.previewBearing(b, want);
+    assert.ok(Math.abs(ctx.angDiff(b, want)) < 1, from + ' → ' + want + ' dapat ' + b);
+  });
+  assert.strictEqual(ctx.previewZoom(5000), 16);
+  assert.strictEqual(ctx.previewZoom(300000), 12);
 });
 
 test('tetapan baharu: lalai, suis dan disahkan', () => {
