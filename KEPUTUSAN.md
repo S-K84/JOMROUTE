@@ -147,3 +147,13 @@ diatasi oleh catatan yang lebih baharu.
 - **Ujian jalan 26 Dis 2026 (rakaman IMG_2106-2115, `2026.12.26-a` uji, Route 32 Sepang-Nilai pergi balik, mod gelap):** kad kamera DISAHKAN di telefon (120 → 0 m, hilang, kemudian soalan "Is the camera still there?"; amaran awal 600 m belum). Had laju jalan tepi (Route 29) dan warna trafik BELUM teruji. Had 90 kekal ~300 m selepas data tamat (reka bentuk). Bahagian atas kad kamera terlindung sedikit di bawah banner arahan (teks masih jelas; belum dibaiki). Sambungan IMG_2112-2115 (arah balik): tiada kad kamera atau garisan sesak kelihatan, Route 29 tidak dilalui.
 - **Nama jalan pil (26 Dis 2026, `2026.12.26-b`):** arah pergi pil tunjuk "Jalan Bunga Raya 1" ~3 km di Route 32. Disyaki `roadName_` ambil nama selepas "toward" (teks sebenar Google belum dilihat). Server tambah medan `here` (`road` banner tidak berubah); pil guna `here` di `IndexUji.html` SAHAJA. DISAHKAN di jalan oleh pemilik (versi uji, rakaman IMG_2119-2123, 26 Dis): pil tunjuk "Route 32" atau tiada, tiada nama salah. Disalin ke `Index.html` (`2026.12.26-c`) atas permintaan pemilik. Diuji oleh `tests/route.test.js`.
 - **Pil nama jalan jadi kotak hitam bersegi (26 Dis 2026, `2026.12.26-d`, `IndexUji.html` SAHAJA, belum disahkan):** rakaman IMG_2131-2132 (app biasa) tunjuk iPhone melukis hanya bahagian teks pil, tinggal tepi kiri bulat "(". Punca DISYAKI: `#street:empty` guna `visibility:hidden` (tidak boleh diulang di Chromium). Kini `display:none`.
+
+## 26 Dis 2026: lima ciri "Sederhana" di saluran uji (2026.12.26-e), BELUM diuji di telefon
+- Bertolak: `getRoute` terima `opts.depart` (hingga 7 hari); satu panggilan Maps setiap tekanan. Belum disahkan sama ada Google
+  beri ramalan trafik untuk masa depan; jika tiada, panel tulis "Tiada ramalan trafik". Peringatan hanya semasa app terbuka.
+- Pratonton: kamera mengikut garis laluan 20 saat, butang Henti.
+- ETA sendiri: median nisbah masa sebenar ÷ Google (10 perjalanan terakhir, minimum 3, had 0.8–1.3, kereta & motosikal berasingan).
+  Paparan sahaja; perbandingan laluan kekal guna masa Google.
+- Label jalan: peta vektor sahaja, semasa navigasi, label bernama sama dengan langkah laluan jadi biru. Jalan tepi TIDAK dikelabukan
+  (nama Google dan OSM kerap berbeza). Pil nama jalan semasa sudah besar (22px), tidak diubah.
+- Mod buta warna (lalai mati): sesak = hitam (bukan merah gelap), ikon ✅🔶⛔.

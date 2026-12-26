@@ -91,6 +91,27 @@ for (const file of FILES) {
     } finally { await close(); }
   });
 
+  if (file === 'IndexUji.html') test(`${file}: pratonton, bila bertolak, mod buta warna & ETA ikut cara sendiri`, async () => {
+    const { page, errors, close } = await open(file);
+    try {
+      await page.evaluate(async () => {
+        setMe({ lat: 3.1, lng: 101.7, heading: 0, speed: 0, t: Date.now() });
+        planRoute({ title: 'Ujian', lat: 3.2, lng: 101.7 }); await new Promise(r => setTimeout(r, 300));
+      });
+      await page.click('[onclick="startPreview()"]');
+      await page.waitForFunction(() => state.preview && $('pvRoad'));
+      await page.click('[onclick="stopPreview(true)"]');
+      await page.waitForFunction(() => !state.preview && $('arriveAt'));
+      await page.evaluate(() => { state.arriveHhmm = '23:59'; return planDeparture(); });
+      await page.waitForFunction(() => /Bertolak/.test($('panel').textContent));
+      await page.evaluate(() => { setS('colorSafe', true); setS('etaCar', [1.2, 1.2, 1.2]); renderRouteChoices(); setVoiceLang('en'); });
+      await wait(page, 100);
+      assert.match(await page.textContent('#panel'), /Time adjusted to your driving[\s\S]*Preview/);
+      await page.evaluate(() => cancelRoute());
+      assert.deepStrictEqual(errors, []);
+    } finally { await close(); }
+  });
+
   test(`${file}: lapor pantas → dihantar, kemudian Batal memadam`, async () => {
     const { page, errors, close } = await open(file);
     try {

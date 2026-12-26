@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.26-d';
+const APP_VERSION = '2026.12.26-e';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1299,6 +1299,8 @@ function getRoute(token, origin, dest, opts) {
   // Mod: jalan kaki = WALKING; kereta & motosikal = DRIVING (servis Maps Apps Script tiada mod motosikal)
   const walk = opts.mode === 'walk';
 
+  // "Bila patut bertolak": waktu bertolak akan datang (hingga 7 hari); tanpa itu, sekarang
+  const dep = Number(opts.depart), future = dep > Date.now() && dep < Date.now() + 7 * 864e5;
   const df = Maps.newDirectionFinder()
     .setOrigin(oLat, oLng)
     .setDestination(dLat, dLng)
@@ -1306,7 +1308,7 @@ function getRoute(token, origin, dest, opts) {
     .setAlternatives(true)
     .setRegion(CONFIG.REGION)
     .setLanguage(lang)
-    .setDepart(new Date());
+    .setDepart(future ? new Date(dep) : new Date());
   // Titik singgah (cth. stesen minyak dari "Cari di sepanjang laluan")
   const via = opts.via && isValidCoord_(Number(opts.via.lat), Number(opts.via.lng)) ? opts.via : null;
   if (via) df.addWaypoint(Number(via.lat), Number(via.lng));
@@ -1338,7 +1340,7 @@ function getRoute(token, origin, dest, opts) {
     throw new Error(res.status === 'ZERO_RESULTS' ? 'Tiada laluan ke destinasi ini.' : 'Laluan tidak dijumpai.');
   }
 
-  if (!opts.recheck) bumpDaily_('n');   // satu carian laluan (bukan semakan "laluan lebih pantas")
+  if (!opts.recheck && !future) bumpDaily_('n');   // satu carian laluan (bukan semakan "laluan lebih pantas")
   return res.routes.map(rt => {
     // Dengan titik singgah, laluan ada 2 "leg" → dicantum menjadi satu
     const legs = rt.legs, sum = f => legs.reduce((a, l) => a + f(l), 0);
