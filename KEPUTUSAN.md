@@ -157,3 +157,8 @@ diatasi oleh catatan yang lebih baharu.
 - Label jalan: peta vektor sahaja, semasa navigasi, label bernama sama dengan langkah laluan jadi biru. Jalan tepi TIDAK dikelabukan
   (nama Google dan OSM kerap berbeza). Pil nama jalan semasa sudah besar (22px), tidak diubah.
 - Mod buta warna (lalai mati): sesak = hitam (bukan merah gelap), ikon ✅🔶⛔.
+
+## 27 Dis 2026: nama jalan dalam Pratonton (2026.12.27-a, uji)
+
+- Rakaman iPhone: Pratonton berfungsi, tetapi nama di bawahnya "Kuantan" hampir sepanjang E8 (guna `road`, nama "menuju").
+- Kini guna `here` (`stepStreet`); langkah tanpa nama mengekalkan nama sebelumnya. `Index.html` tidak disentuh.
