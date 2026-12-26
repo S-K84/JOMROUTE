@@ -5157,9 +5157,10 @@ function speedIntervals(r, elements, fromSeg, maxAlong) {
   (elements || []).forEach(w => {
     const v = parseMaxspeed(w.tags && w.tags.maxspeed), g = w.geometry || [];
     if (!v || v > 130 || g.length < 2) return;
-    let s = Infinity, e = -Infinity, off = Infinity;
+    let s = Infinity, e = -Infinity, off = Infinity, dekat = Infinity, jauh = 0;
     for (let k = 0; k < g.length; k++) {
       const p = { lat: g[k].lat, lng: g[k].lon }, l = locate(p, r, fromSeg, maxAlong);
+      dekat = Math.min(dekat, l.off); jauh = Math.max(jauh, l.off);
       if (!(l.off <= 25)) continue;
       const q = g[k + 1] || g[k - 1], o = g[k + 1] ? p : { lat: q.lat, lng: q.lon };
       const wb = g[k + 1] ? bearing(p, { lat: q.lat, lng: q.lon }) : bearing(o, p);
@@ -5170,7 +5171,7 @@ function speedIntervals(r, elements, fromSeg, maxAlong) {
       }
       s = Math.min(s, l.along); e = Math.max(e, l.along); off = Math.min(off, l.off);
     }
-    if (s <= e) out.push({ s, e, v, off });
+    if (s <= e) out.push({ s, e, v, off, cabang: jauh - dekat >= 10 });   // jarak dari laluan berubah = jalan menyimpang (tahan anjakan polyline Google)
   });
   return out;
 }
@@ -5178,9 +5179,18 @@ function speedIntervals(r, elements, fromSeg, maxAlong) {
  *  diutamakan, kemudian selang terpendek. Tanpa ini jalan servis selari di sebelah lebuh raya (30 km/j) menang (13 Nov 2026). */
 function speedAt(intervals, along) {
   let best = null;
+  // Susur / jalan tepi yang bercabang menyentuh laluan seketika (rakaman 26 Dis 2026: "40" di Route 29). Jalan yang sama di OSM
+  // bersambung, tidak bertindih: selang jalan yang menyimpang DAN dilitupi penuh (≥ 20 m lebih di kedua-dua hujung) oleh had lain bukan jalan yang dilalui.
+  const covered = x => {
+    let a = Infinity, b = -Infinity;
+    return intervals.filter(y => y.v !== x.v && (y.off || 0) < 15).sort((p, q) => p.s - q.s).some(y => {
+      if (y.s > b + 5) { a = y.s; b = y.e; } else b = Math.max(b, y.e);
+      return a <= x.s - 20 && b >= x.e + 20;
+    });
+  };
   const rank = x => [Math.floor((x.off || 0) / 10), x.e - x.s];
   (intervals || []).forEach(x => {
-    if (!(x.s - 30 <= along && along <= x.e + 30)) return;
+    if (!(x.s - 30 <= along && along <= x.e + 30) || (x.cabang && covered(x))) return;
     const a = rank(x), b = best && rank(best);
     if (!best || a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) best = x;
   });
