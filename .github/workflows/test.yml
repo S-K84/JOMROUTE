@@ -36,4 +36,12 @@ jobs:
         # kod tidak berubah. Jika apt gagal, pasang pelayar sahaja (pustaka sistem sudah ada pada imej pelari).
         run: npx playwright install --with-deps chromium || npx playwright install chromium
       - name: Jalankan ujian pelayar
-        run: npm run test:browser
+        # Nama ujian yang gagal ditulis sebagai anotasi: boleh dibaca di halaman ringkasan tanpa membuka log.
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 --test-reporter=spec "tests-browser/*.test.js" 2>&1 | tee browser.log && exit 0
+          msg=$( (grep -q 'failing tests:' browser.log && sed -n '/failing tests:/,$p' browser.log || tail -n 40 browser.log) | grep -vE '^ +at ' | head -c 6000)
+          msg=${msg//'%'/%25}
+          msg=${msg//$'\n'/%0A}
+          echo "::error title=Ujian pelayar gagal::$msg"
+          exit 1
