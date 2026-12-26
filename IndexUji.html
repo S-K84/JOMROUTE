@@ -231,7 +231,7 @@
     #street { align-self:center; max-width:52%; padding:8px 16px; border-radius:22px; background:var(--pill); color:var(--pill-fg);
       font-weight:700; font-size:15px; line-height:1.2; text-align:center; overflow-wrap:anywhere; overflow:hidden; box-shadow:var(--shadow);
       display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }   /* nama jalan panjang: sehingga 2 baris, bukan dipotong "…" */
-    #street:empty { visibility:hidden; }
+    #street:empty { display:none; }   /* bukan visibility: iPhone melukis hanya bahagian teks (kotak hitam bersegi) bila pil disembunyi lalu dipaparkan semula */
     #btnReport { width:72px; height:72px; border-radius:20px; background:var(--report-bg); color:var(--report-fg);
       display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); }
     #btnReport svg { width:46px; height:46px; }
