@@ -156,7 +156,7 @@ test('langkah laluan: "here" = jalan yang dilalui, bukan nama selepas "toward" /
   const env = setup(() => ({ status: 'OK', routes: [{ summary: 'E2', overview_polyline: { points: '_p~iF~ps|U' },
     legs: [{ distance: { text: '10 km', value: 10000 }, duration: { text: '9 min', value: 540 }, steps: kes.map(k => step(k[0])) }] }] }));
   const st = env.ctx.getRoute('g_t', NEAR, { lat: 2.8, lng: 101.8 }, {})[0].steps;
-  assert.deepStrictEqual(st.map(s => s.here), kes.map(k => k[1]));
+  assert.deepStrictEqual(Array.from(st, s => s.here), kes.map(k => k[1]));   // Array.from: senarai dari vm
   assert.strictEqual(st[0].road, 'Jalan Bunga Raya 1');   // banner & app biasa tidak berubah
 });
 
