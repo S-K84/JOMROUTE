@@ -162,3 +162,5 @@ diatasi oleh catatan yang lebih baharu.
 
 - Rakaman iPhone: Pratonton berfungsi, tetapi nama di bawahnya "Kuantan" hampir sepanjang E8 (guna `road`, nama "menuju").
 - Kini guna `here` (`stepStreet`); langkah tanpa nama mengekalkan nama sebelumnya. `Index.html` tidak disentuh.
+- **`-a` TIDAK menyelesaikan** (rakaman iPhone IMG_2142: masih "Kuantan"), jadi `here` sendiri = "Kuantan".
+  `2026.12.27-b` (uji): Pratonton turut memaparkan ayat arahan asal, untuk diagnostik. Buang selepas punca dibaiki.
