@@ -4342,7 +4342,7 @@ function startPreview() {
   stopPreview();
   const pv = state.preview = { t0: null, brg: null };
   showPanel(`<span class="handle"></span><div class="route-head"><h3>Pratonton laluan</h3>
-    <button class="btn btn-accent" onclick="stopPreview(true)">Henti</button></div><div class="hint" id="pvRoad"></div>`);
+    <button class="btn btn-accent" onclick="stopPreview(true)">Henti</button></div><div class="hint" id="pvRoad"></div><div class="hint" id="pvText"></div>`);
   if (map.setTilt) map.setTilt(45, 0);
   const tick = now => {
     if (state.preview !== pv) return;
@@ -4356,6 +4356,8 @@ function startPreview() {
     }
     map.setView(L.latLng(a[0], a[1]), previewZoom(r.total), { animate: false });
     const el = $('pvRoad'); if (el) setText(el, previewRoad(r.steps, d));
+    let st = null; r.steps.forEach(x => { if (x.at <= d) st = x; });
+    const tx = $('pvText'); if (tx) setText(tx, st ? st.text || '' : '');   // diagnostik: ayat asal Google
     if (k < 1) pv.raf = requestAnimationFrame(tick); else pv.done = setTimeout(() => stopPreview(true), 1500);
   };
   pv.raf = requestAnimationFrame(tick);
