@@ -87,3 +87,10 @@ test('tetapan baharu: lalai, suis dan disahkan', () => {
   assert.match(s, /TOGGLE_KEYS = \[[^\]]*'colorSafe', 'etaLearn'\]/);
   assert.match(s, /\['etaCar', 'etaMoto'\]\.forEach/);
 });
+
+test('pratonton: nama jalan yang dilalui, bukan nama destinasi "menuju"', () => {
+  const { f } = run(s.match(/function stepStreet\(st\).*\n/)[0] + fn('previewRoad') + ';this.f = previewRoad;', {});
+  const steps = [{ at: 0, road: 'E8', here: 'E8' }, { at: 100, road: 'Kuantan', here: '' }, { at: 200, road: 'Route 14', here: 'Route 14' }];
+  assert.strictEqual(f(steps, 150), 'E8');
+  assert.strictEqual(f(steps, 250), 'Route 14');
+});
