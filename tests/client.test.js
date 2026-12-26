@@ -295,3 +295,9 @@ test('garis biru dilukis daripada `detail` (butiran jalan) bila ada, jatuh balik
     assert.ok(!/decodePolyline\(\w+\.polyline\) \}\)/.test(h), f);
   }
 });
+
+// iPhone melukis pil sebagai kotak hitam bersegi bila ia disorok dengan visibility lalu dipaparkan semula (26 Dis 2026)
+test('IndexUji.html: pil nama jalan kosong guna display:none, bukan visibility:hidden', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'IndexUji.html'), 'utf8');
+  assert.match(html, /#street:empty \{ display:none; \}/);
+});

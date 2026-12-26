@@ -1474,6 +1474,28 @@ test('IndexUji.html: nama jalan panjang dibungkus dua baris dalam pil, tidak ter
   } finally { await close(); }
 });
 
+// ---- Pil kosong tidak wujud dalam susun atur (iPhone melukis kotak hitam bersegi bila ia cuma disorok), butang lain tidak beralih
+test('IndexUji.html: pil nama jalan kosong = display:none; butang Lapor & meter laju tidak beralih', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const r = await page.evaluate(() => ['idle', 'nav'].map(mode => {
+      setMode(mode);
+      const pos = () => ['speedWrap', 'btnReport'].map(id => { const b = $(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; });
+      setStreet(''); const kosong = getComputedStyle($('street')).display, a = pos();
+      setStreet('Route 32'); const cs = getComputedStyle($('street'));
+      return { mode, kosong, isi: cs.display, padding: cs.paddingLeft, a, b: pos() };
+    }));
+    for (const x of r) {
+      assert.strictEqual(x.kosong, 'none', x.mode);
+      assert.notStrictEqual(x.isi, 'none', x.mode);
+      assert.strictEqual(x.padding, '16px', x.mode);
+      assert.deepStrictEqual(x.b, x.a, x.mode);
+    }
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
 // ---- ⭐ pada baris "Terkini": simpan / buang kegemaran tanpa membuka laluan (saluran uji)
 test('IndexUji.html: ⭐ pada baris Terkini menyimpan dan membuang kegemaran, tanpa memulakan laluan', async () => {
   const { page, errors, close } = await open('IndexUji.html');
