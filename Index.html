@@ -4285,6 +4285,9 @@ function arrowSvg(m, size) {
 
 function stepLabel(st) { return st.road || st.text; }
 
+// Nama jalan yang SEDANG dilalui untuk pil bawah ('' = tiada, guna nama server); laluan lama tanpa `here` kekal guna `road`
+function stepStreet(st) { return st.here !== undefined ? st.here : st.road; }
+
 function startNav() {
   if (!state.routes.length || !state.me) return;
   // Setiap destinasi yang dinavigasi masuk "Terkini" (dahulu hanya hasil carian) — kecuali Rumah/Kerja (sudah ada butang)
@@ -4402,7 +4405,7 @@ function onNavTick() {
   let k = state.stepIdx;
   while (k + 1 < r.steps.length && r.steps[k + 1].at <= loc.along + 10) k++;
   state.stepIdx = k;
-  setStreet(r.steps[k].road || streetNear(state.street, state.streetAt, state.me));
+  setStreet(stepStreet(r.steps[k]) || streetNear(state.street, state.streetAt, state.me));
 
   // Arahan suara: 800 m (lebuh raya), 300 m dan "sekarang"
   const next = r.steps[k + 1];

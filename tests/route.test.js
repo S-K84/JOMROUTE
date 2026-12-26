@@ -161,10 +161,12 @@ test('langkah laluan: "here" = jalan yang dilalui, bukan nama selepas "toward" /
 });
 
 test('saluran uji: pil nama jalan guna "here"; laluan tanpa "here" kekal guna "road"', () => {
-  const s = require('./helpers').clientScript('IndexUji.html'), ctx = {};
+  for (const file of ['Index.html', 'IndexUji.html']) {
+  const s = require('./helpers').clientScript(file), ctx = {};
   require('vm').runInNewContext(s.match(/function stepStreet\([^)]*\) \{.*\}/)[0] + ';this.f = stepStreet;', ctx);
   assert.strictEqual(ctx.f({ road: 'Jalan Bunga Raya 1', here: 'Route 32' }), 'Route 32');
   assert.strictEqual(ctx.f({ road: 'Nilai', here: '' }), '');   // kosong -> nama dari server (streetNear) mengambil alih
   assert.strictEqual(ctx.f({ road: 'Jalan A' }), 'Jalan A');
   assert.match(s, /setStreet\(stepStreet\(r\.steps\[k\]\) \|\| streetNear\(/);
+  }
 });
