@@ -91,7 +91,7 @@ for (const file of FILES) {
     } finally { await close(); }
   });
 
-  if (file === 'IndexUji.html') test(`${file}: pratonton, bila bertolak, mod buta warna & ETA ikut cara sendiri`, async () => {
+  test(`${file}: pratonton, bila bertolak, mod buta warna & ETA ikut cara sendiri`, async () => {
     const { page, errors, close } = await open(file);
     try {
       await page.evaluate(async () => {
