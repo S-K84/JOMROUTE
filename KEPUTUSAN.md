@@ -166,3 +166,10 @@ diatasi oleh catatan yang lebih baharu.
   `2026.12.27-b` (uji): Pratonton turut memaparkan ayat arahan asal, untuk diagnostik. Buang selepas punca dibaiki.
 - **Punca (rakaman 27 Dis):** "Merge onto E8 via the ramp to Kuantan". `2026.12.27-c`: `NOT_HERE_` turut buang "via the ramp to X";
   diagnostik dibuang. Di server, jadi pil nama jalan app biasa turut dibetulkan. Belum disahkan di telefon.
+
+
+## 27 Dis 2026: lima ciri "Sederhana" disalin ke app biasa (2026.12.27-d, atas permintaan pemilik)
+
+- Disahkan di iPhone (`?uji=1`): Pratonton (E8 betul selepas `-c`), masa bertolak + bunyi peringatan, label jalan biru semasa memandu, suis buta warna.
+- BELUM disahkan: ETA ikut cara pemanduan (perlu 3 perjalanan) dan kesan warna mod buta warna semasa sesak.
+- Warna trafik biasa app biasa KEKAL oren/merah; kuning/merah gelap (`2026.12.25-i`) masih di saluran uji sahaja.
