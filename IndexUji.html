@@ -1871,6 +1871,7 @@ const EN = {
   'Tetapkan lokasi': 'Set location', 'Tetapkan': 'Set', 'Destinasi': 'Destination', 'Destinasi yang anda tuju akan muncul di sini.':
     'Destinations you go to will appear here.', 'Mula': 'Go', 'Pulang ke rumah?': 'Heading home?', 'Ke tempat kerja?': 'Going to work?', 'Navigasi terus dengan laluan disyorkan': 'Start navigation on the recommended route', 'Cadangan perjalanan': 'Trip suggestions', 'Pagi: ke tempat kerja': 'Morning: to work', 'petang: pulang ke rumah': 'evening: heading home', 'Isnin–Jumaat. Bila anda buka aplikasi pukul 6–10 pagi atau 4–9 petang, JomRoute bertanya sekali sehari. Simpan Rumah & Kerja dahulu.': 'Monday–Friday. When you open the app between 6–10 am or 4–9 pm, JomRoute asks once a day. Save Home & Work first.', 'Kongsi': 'Share', 'Kongsi ke WhatsApp': 'Share to WhatsApp',
   'Elak tol': 'Avoid tolls', '✓ Elak tol': '✓ Avoid tolls', 'Terpantas': 'Fastest', 'Tiada laporan di laluan ini': 'No reports on this route', '⛴️ Termasuk feri': '⛴️ Includes a ferry',
+  'Sekarang': 'Now', 'Bulatan': 'Roundabout',
   'Kemudian': 'Then', 'Tamat navigasi': 'End navigation', 'Senarai belokan': 'Turn list', 'Lihat senarai belokan': 'View turn list',
   'Belokan seterusnya': 'Next turns', 'Laporan di hadapan': 'Reports ahead', 'Destinasi ': 'Destination ',
   'Tiada lagi belokan. Teruskan ke destinasi.': 'No more turns. Continue to your destination.',
@@ -5029,7 +5030,8 @@ function upcomingTurns() {
   // Masih dalam bulatan: arahan bulatan kekal (jarak = ke tempat keluar) sehingga kereta keluar
   const end = rbEnd(r, state.stepIdx), k0 = along < end ? state.stepIdx : state.stepIdx + 1;
   for (let k = k0; k < r.steps.length; k++) {
-    out.push({ st: r.steps[k], d: k !== k0 ? r.steps[k - 1].distM : (k === state.stepIdx ? end : r.steps[k].at) - along });
+    // now: sudah di bulatan (dari 10 m sebelum masuk) — tiada jarak, supaya angka tidak melompat 10 m → 100 m (jarak ke tempat keluar)
+    out.push({ st: r.steps[k], now: k === state.stepIdx, d: k !== k0 ? r.steps[k - 1].distM : (k === state.stepIdx ? end : r.steps[k].at) - along });
   }
   const last = r.steps[r.steps.length - 1];
   out.push({ st: { maneuver: 'destination', road: 'Destinasi', text: 'Destinasi' },
@@ -5037,10 +5039,13 @@ function upcomingTurns() {
   return out;
 }
 
+const turnDist = t => t.now ? 'Sekarang' : fmtDist(Math.max(0, t.d));
+/** Tajuk banner: bulatan tanpa nama jalan yang sudah ada lencana = "Bulatan" sahaja (ayat penuh di sebelah lencana jadi 5 baris). */
+const bannerLabel = st => !st.road && rbExit(st) ? 'Bulatan' : stepLabel(st);
 function navHeader(t) {
   return `<div class="nav-arrow">${arrowSvg(t.st.maneuver, 64)}</div>
-    <div class="nav-txt"><div class="nav-dist">${fmtDist(Math.max(0, t.d))}</div>
-    <div class="nav-road">${esc(stepLabel(t.st))}</div></div>
+    <div class="nav-txt"><div class="nav-dist">${turnDist(t)}</div>
+    <div class="nav-road">${esc(bannerLabel(t.st))}</div></div>
     ${exitBadge(t.st)}`;
 }
 /** Lencana susur keluar: bulatan ("Keluar ke-2") atau lebuh raya ("EXIT 612"). */
@@ -5065,7 +5070,7 @@ function renderNav() {
     $('navTop').innerHTML = navHeader(t0) +
       (turns[1] ? `<div class="nav-then">Kemudian ${arrowSvg(turns[1].st.maneuver, 18)}</div>` : '');
   }
-  setText($('navTop').querySelector('.nav-dist'), fmtDist(Math.max(0, t0.d)));
+  setText($('navTop').querySelector('.nav-dist'), turnDist(t0));
 
   const frac = Math.max(0, 1 - (state.meAlong || 0) / r.total);
   const leftM = r.distanceM * frac, leftSec = etaSec(r);
@@ -5111,7 +5116,7 @@ function renderTurns() {
   if (state.turnsTab === 'turns') {
     html = turns.slice(1).map(t => `<div class="turn-row">
         <div class="turn-icon">${arrowSvg(t.st.maneuver, 44)}</div>
-        <div class="turn-txt"><div class="turn-dist">${fmtDist(Math.max(0, t.d))}</div>
+        <div class="turn-txt"><div class="turn-dist">${turnDist(t)}</div>
           <div class="turn-road">${esc(stepLabel(t.st))}</div></div>
         ${exitBadge(t.st)}
       </div>`).join('') || '<div class="turn-empty">Tiada lagi belokan. Teruskan ke destinasi.</div>';
@@ -5792,11 +5797,11 @@ function hideCamCard() { state.camCard = null; $('camCard').style.display = 'non
 const CAM_ASK_KEEP_MS = 7 * 86400000;
 function checkCamGone(along) {
   const list = state.camPass;
-  if (!list || !list.length || askBusy()) return;
+  if (!list || !list.length || askBusy() || turnSoon()) return;   // dekat belokan: tanya selepas melepasinya
   const i = list.findIndex(c => c.navId !== state.navId || along > c.a + 80);
   if (i < 0) return;
   const c = list.splice(i, 1)[0];
-  if (c.navId !== state.navId) return;
+  if (c.navId !== state.navId || along > c.a + 1000) return;   // tertangguh > 1 km: pemandu mungkin sudah tidak ingat
   const now = Date.now(), asked = getJSON('jk_camasked', {});
   if (asked[c.id] && now - asked[c.id] < CAM_ASK_KEEP_MS) return;
   asked[c.id] = now;
