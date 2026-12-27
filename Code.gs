@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.27-e';
+const APP_VERSION = '2026.12.27-f';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1362,7 +1362,7 @@ function getRoute(token, origin, dest, opts) {
         return {
           text: stripHtml_(html),
           road: roadName_(html),
-          here: roadName_(html.replace(NOT_HERE_, ' ')),
+          here: roadName_(html.replace(NOT_HERE_, ' ').replace(UTURN_, ' ')),
           exit: exitNumber_(html),
           distText: s.distance.text,
           distM: s.distance.value,
@@ -1402,6 +1402,8 @@ const EXIT_ORDINAL_ = /^(\d+(st|nd|rd|th)|ke-?\d+|pertama|kedua|ketiga|keempat|k
 // Nama selepas "toward" / "menuju" / papan tanda, dan nombor susur keluar, BUKAN jalan yang sedang dilalui (rakaman 26 Dis 2026: pil
 // tunjuk "Jalan Bunga Raya 1" di Route 32). Dibuang sebelum roadName_ untuk medan `here`; `road` (banner) tidak berubah.
 const NOT_HERE_ = /(toward|towards|menuju|ke arah|signs for|exit|susur keluar|via the ramp(?:\s+on the (?:<b>)?(?:left|right)(?:<\/b>)?)?\s+to)\s+<b>[\s\S]*?<\/b>(\s*[\/,]\s*(<wbr\s*\/?>)?<b>[\s\S]*?<\/b>)*/gi;
+// "U-turn" ialah arahan, bukan nama jalan: dibuang daripada `here` (pil) sahaja; banner kekal ringkas "U-turn".
+const UTURN_ = /<b>\s*(u-?turn|pusingan[\s-]u)\s*<\/b>/gi;
 
 function roadName_(html) {
   const main = html.replace(/<div[^>]*>[\s\S]*$/, ''); // buang nota tambahan (cth. "Destinasi di kiri")

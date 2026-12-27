@@ -12,15 +12,15 @@ const ring = Array.from({ length: 13 }, (_, i) => {
 const straight = (from, to, n) => Array.from({ length: n + 1 }, (_, i) => [from + (to - from) * i / n, LNG]);
 const PTS = straight(3.144, 3.145, 5).concat(ring.slice(1), straight(3.14536, 3.17, 100).slice(1));
 const step = (text, road, lat, lng, maneuver, distM) => ({ text, road, here: road, exit: '', distText: distM + ' m', distM, lat, lng, maneuver });
-const ROUTE = text => ({
+const ROUTE = (text, road = 'Persiaran Negeri') => ({
   summary: 'Jalan Ujian', polyline: polyline(PTS), distanceM: 2960, distanceText: '3.0 km', durationSec: 300, durationText: '5 min', delaySec: 0,
   steps: [step('Terus ke utara', 'Persiaran Pusat Bandar', 3.144, LNG, '', 111),
-    step(text, 'Persiaran Negeri', 3.145, LNG, 'roundabout-left', 1900),
+    step(text, road, 3.145, LNG, 'roundabout-left', 1900),
     step('Belok kanan', 'Jalan Dua', 3.162, LNG, 'turn-right', 900),
     step('Destinasi', 'Destinasi', 3.17, LNG, '', 0)]
 });
 
-async function drive(page, text, lang) {
+async function drive(page, text, lang, road) {
   await page.evaluate(async ([route, lang]) => {
     const w = ms => new Promise(r => setTimeout(r, ms));
     setVoiceLang(lang); setS('prayerRemind', false); hideAsk();
@@ -28,7 +28,7 @@ async function drive(page, text, lang) {
     setMe({ lat: 3.144, lng: 101.7, heading: 0, speed: 0, t: Date.now() }); await w(50);
     planRoute({ title: 'Ujian', lat: 3.17, lng: 101.7 }); await w(500);
     startNav(); await w(300);
-  }, [ROUTE(text), lang]);
+  }, [ROUTE(text, road), lang]);
 }
 const at = (page, lat, lng) => page.evaluate(async ([lat, lng]) => {
   setMe({ lat, lng, heading: 0, speed: 8, t: Date.now(), acc: 5 });
@@ -133,6 +133,54 @@ test(FILE + ': tanda had laju kekal di jalan yang sama (maks 1 km selepas data t
     assert.strictEqual(await limit(3.15980, LNG), 90, 'ada data sebelum belok');
     assert.strictEqual(await limit(3.16160, LNG), 90, '~200 m selepas data tamat');
     assert.strictEqual(await limit(3.16350, LNG), 0, 'selepas belok: peraturan 300 m');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+// Rakaman 27 Dis 2026 petang (2026.12.27-e): Google tiada nama jalan → ayat penuh di sebelah lencana jadi 5 baris,
+// dan jarak melompat 10 m → 100 m sebaik masuk bulatan.
+for (const [lang, text, label, now] of [['ms', 'Di bulatan, ambil susur keluar ke-2', 'Bulatan', 'Sekarang'],
+  ['en', 'At the roundabout, take the 2nd exit', 'Roundabout', 'Now']]) {
+  test(`${FILE} (${lang}): bulatan tanpa nama jalan = banner pendek; dalam bulatan jarak "${now}", tidak melompat`, async () => {
+    const { page, errors, close } = await open(FILE);
+    try {
+      await drive(page, text, lang, '');
+      let r = await at(page, 3.1445, LNG);
+      assert.strictEqual(r.road, label, 'sebelum masuk');
+      assert.match(r.dist, /^\d+ m$/);
+      for (const [la, lg] of [[3.14495, LNG], ring[3], ring[9]]) {
+        r = await at(page, la, lg);
+        assert.deepStrictEqual([r.road, r.dist], [label, now], 'di bulatan ' + la);
+      }
+      r = await at(page, 3.1460, LNG);
+      assert.match(r.dist, /km$/, 'selepas keluar: jarak ke belokan seterusnya');
+      assert.deepStrictEqual(errors, []);
+    } finally { await close(); }
+  });
+}
+
+// Rakaman 27 Dis 2026 petang: "Kamera tadi masih ada?" menutup kereta 60–80 m sebelum belok.
+test(FILE + ': soalan "kamera masih ada?" tunggu bila belokan dekat; dibatalkan jika sudah > 1 km', async () => {
+  const { page, errors, close } = await open(FILE);
+  try {
+    await drive(page, 'Di bulatan, ambil susur keluar ke-2', 'ms');
+    const card = (lat, lng, lepas) => page.evaluate(async ([lat, lng, lepas]) => {
+      for (let la = Math.min(state.me.lat + 0.0008, lat); ; la = Math.min(la + 0.0008, lat)) {   // ~89 m setiap bacaan
+        setMe({ lat: la, lng, heading: 0, speed: 8, t: Date.now(), acc: 5 });
+        await new Promise(r => setTimeout(r, 30));
+        if (la >= lat) break;
+      }
+      hideAsk();
+      if (lepas) state.camPass = [{ id: 'c' + lepas, a: state.meAlong - lepas, lat, lng, navId: state.navId }];
+      checkCamGone(state.meAlong);
+      const shown = $('askCard').style.display !== 'none' && /Kamera/.test($('askCard').textContent);
+      hideAsk();
+      return shown;
+    }, [lat, lng, lepas]);
+    assert.strictEqual(await card(3.1445, LNG, 100), false, '55 m sebelum bulatan');
+    assert.strictEqual(await card(3.1480, LNG, 0), true, 'soalan yang sama keluar selepas jauh dari belokan');
+    assert.strictEqual(await card(3.1500, LNG, 1100), false, 'sudah 1.1 km selepas kamera');
+    assert.strictEqual(await page.evaluate(() => state.camPass.length), 0);
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });

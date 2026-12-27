@@ -169,6 +169,18 @@ test('langkah laluan: "here" = jalan yang dilalui, bukan nama selepas "toward" /
   assert.strictEqual(st[0].road, 'Jalan Bunga Raya 1');   // banner & app biasa tidak berubah
 });
 
+// Rakaman 27 Dis 2026: pil nama jalan tulis "U-turn" seolah-olah nama jalan. Banner (`road`) kekal ringkas "U-turn".
+test('langkah laluan: "U-turn" / "pusingan U" bukan nama jalan untuk pil ("here")', () => {
+  const step = html => ({ html_instructions: html, distance: { text: '1 km', value: 1000 }, start_location: { lat: 3.2, lng: 101.7 }, maneuver: 'uturn-right' });
+  const kes = [['Make a <b>U-turn</b>', ''], ['Buat <b>pusingan U</b> di <b>Jalan Dua</b>', 'Jalan Dua'],
+    ['Make a <b>U-turn</b> at <b>Jalan Warisan Sentral 1</b>', 'Jalan Warisan Sentral 1']];
+  const env = setup(() => ({ status: 'OK', routes: [{ summary: 'E2', overview_polyline: { points: '_p~iF~ps|U' },
+    legs: [{ distance: { text: '3 km', value: 3000 }, duration: { text: '4 min', value: 240 }, steps: kes.map(k => step(k[0])) }] }] }));
+  const st = env.ctx.getRoute('g_t', NEAR, { lat: 2.8, lng: 101.8 }, {})[0].steps;
+  assert.deepStrictEqual(Array.from(st, s => s.here), kes.map(k => k[1]));
+  assert.strictEqual(st[0].road, 'U-turn');
+});
+
 test('saluran uji: pil nama jalan guna "here"; laluan tanpa "here" kekal guna "road"', () => {
   for (const file of ['Index.html', 'IndexUji.html']) {
   const s = require('./helpers').clientScript(file), ctx = {};

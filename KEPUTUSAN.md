@@ -181,3 +181,11 @@ diatasi oleh catatan yang lebih baharu.
 - **Pil nama jalan dua baris:** `setStreet` mengira semula kedudukan kamera bila tinggi pil berubah.
 - **Tanda had laju:** puncanya data OSM kosong 749 m sebelum bulatan Persiaran Negeri. Dahulu tanda dibuang 300 m selepas data tamat; kini 1 km jika belum belok / masuk bulatan, selain itu 300 m. Risiko diterima: jika had sebenar turun di bahagian tanpa data, nombor lama kekal sehingga 1 km.
 - Diuji oleh `tests-browser/bulatan.test.js`. BELUM diuji di jalan.
+
+## 27 Dis 2026 (petang): empat pembaikan susulan daripada rakaman ujian 2026.12.27-e (2026.12.27-f)
+
+- Banner bulatan tanpa nama jalan: tulis "Bulatan" di sebelah lencana "Keluar ke-N" (ayat penuh jadi 5 baris). Saluran uji.
+- Di bulatan (dari 10 m sebelum masuk sampai keluar) jarak = "Sekarang", supaya tidak melompat 10 m → 100 m. Saluran uji.
+- Soalan "Kamera tadi masih ada?" ditangguhkan semasa `turnSoon()`, dan dibatalkan jika sudah > 1 km selepas kamera. Saluran uji.
+- Pil nama jalan tulis "U-turn": dibuang daripada `here` dalam `getRoute` (server, jadi app biasa turut dibaiki). Banner tidak berubah.
+- Tanda 60 sebelum bulatan datang daripada data OSM; pegangan 1 km selepas data tamat tidak diubah. BELUM diuji di jalan.
