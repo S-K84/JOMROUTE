@@ -173,3 +173,11 @@ diatasi oleh catatan yang lebih baharu.
 - Disahkan di iPhone (`?uji=1`): Pratonton (E8 betul selepas `-c`), masa bertolak + bunyi peringatan, label jalan biru semasa memandu, suis buta warna.
 - BELUM disahkan: ETA ikut cara pemanduan (perlu 3 perjalanan) dan kesan warna mod buta warna semasa sesak.
 - Warna trafik biasa app biasa KEKAL oren/merah; kuning/merah gelap (`2026.12.25-i`) masih di saluran uji sahaja.
+
+## 27 Dis 2026: empat pembaikan navigasi daripada rakaman iPhone (2026.12.27-e, uji)
+
+- **Bulatan:** Google hanya beri titik MASUK bulatan, jadi papan tanda terus bertukar sebaik masuk. `rbEnd` mengira titik keluar daripada lengkok garisan laluan; arahan kekal sehingga itu, dengan lencana "Keluar ke-N" (`rbExit`, daripada ayat arahan Google).
+- **Kad waktu solat:** ditangguhkan jika belokan < 150 m + 15 s perjalanan, atau dalam bulatan (`turnSoon`). Kad soalan lain tidak diubah.
+- **Pil nama jalan dua baris:** `setStreet` mengira semula kedudukan kamera bila tinggi pil berubah.
+- **Tanda had laju:** puncanya data OSM kosong 749 m sebelum bulatan Persiaran Negeri. Dahulu tanda dibuang 300 m selepas data tamat; kini 1 km jika belum belok / masuk bulatan, selain itu 300 m. Risiko diterima: jika had sebenar turun di bahagian tanpa data, nombor lama kekal sehingga 1 km.
+- Diuji oleh `tests-browser/bulatan.test.js`. BELUM diuji di jalan.

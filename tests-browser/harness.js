@@ -151,4 +151,4 @@ async function open(file, opts, extra) {
   return { page, errors, tiles, vnet, server, close: async () => { await browser.close(); server.close(); } };
 }
 
-module.exports = { open, ROUTE };
+module.exports = { open, ROUTE, polyline };
