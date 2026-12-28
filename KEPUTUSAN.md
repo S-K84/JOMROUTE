@@ -189,3 +189,11 @@ diatasi oleh catatan yang lebih baharu.
 - Soalan "Kamera tadi masih ada?" ditangguhkan semasa `turnSoon()`, dan dibatalkan jika sudah > 1 km selepas kamera. Saluran uji.
 - Pil nama jalan tulis "U-turn": dibuang daripada `here` dalam `getRoute` (server, jadi app biasa turut dibaiki). Banner tidak berubah.
 - Tanda 60 sebelum bulatan datang daripada data OSM; pegangan 1 km selepas data tamat tidak diubah. BELUM diuji di jalan.
+
+## 28 Dis 2026: laluan di belakang kereta (2026.12.28-a, uji)
+
+- Rakaman iPhone: kereta memandu ke utara, laluan Google bermula ke selatan. Banner pudar "belok kiri" 740 m → 1.0 km, tiada arahan pusing
+  balik, pil kekal nama jalan lama ~1 minit.
+- Banner kini "Pusing balik bila selamat" bila kereta bergerak > 120° bertentangan laluan (2 bacaan); kekal bila berhenti; tiada suara.
+- Di luar laluan (> 40 m) pil tanya nama jalan dari server (`updateStreet(15000, 100)`, guna kuota `G_maps`); nama > 200 m atau tiada = pil disorok.
+- Google tidak tahu arah kereta, jadi kiraan semula masih boleh memberi laluan yang sama. BELUM diuji di jalan.
