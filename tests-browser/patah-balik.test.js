@@ -67,3 +67,25 @@ test(FILE + ': memandu mengikut laluan tidak pernah diminta pusing balik', async
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+// Rakaman 29 Dis 2026: laluan asal ke belakang, pemandu terus ke depan, laluan baharu ke depan. Banner sempat menyuruh patah balik ~5 s.
+const DEPAN = {
+  summary: 'Jalan Depan', polyline: polyline(line([3.1506, LNG], [3.160, LNG], 40)), distanceM: 1050, distanceText: '1.0 km',
+  durationSec: 120, durationText: '2 min', delaySec: 0,
+  steps: [step('Terus ke utara', 'Jalan Utara', 3.1506, LNG, '', 1050), step('Destinasi', 'Destinasi', 3.160, LNG, '', 0)]
+};
+
+test(FILE + ': tunggu laluan baharu dahulu; jika ia ke depan, tidak pernah diminta pusing balik', async () => {
+  const { page, errors, close } = await open(FILE);
+  try {
+    await start(page, 'ms');
+    await page.evaluate(route => { window.__route = route; window.__lat = 2000; }, DEPAN);   // Apps Script lambat menjawab
+    const roads = [];
+    for (const lat of [3.1503, 3.1506, 3.1509, 3.1512]) roads.push((await go(page, lat, 0, 36)).road);
+    await page.waitForTimeout(2500);
+    for (const lat of [3.1516, 3.1520]) roads.push((await go(page, lat, 0, 36)).road);
+    assert.ok(!roads.includes('Pusing balik bila selamat'), roads.join(' | '));
+    assert.strictEqual(roads[roads.length - 1], 'Destinasi');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});

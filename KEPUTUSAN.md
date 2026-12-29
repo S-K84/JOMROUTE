@@ -197,3 +197,10 @@ diatasi oleh catatan yang lebih baharu.
 - Banner kini "Pusing balik bila selamat" bila kereta bergerak > 120° bertentangan laluan (2 bacaan); kekal bila berhenti; tiada suara.
 - Di luar laluan (> 40 m) pil tanya nama jalan dari server (`updateStreet(15000, 100)`, guna kuota `G_maps`); nama > 200 m atau tiada = pil disorok.
 - Google tidak tahu arah kereta, jadi kiraan semula masih boleh memberi laluan yang sama. BELUM diuji di jalan.
+
+## 29 Dis 2026: pusing balik hanya selepas kiraan semula (2026.12.29-a, uji)
+
+- Rakaman iPhone: laluan asal (6.3 km) bermula di belakang; pemandu terus ke depan, banner suruh pusing balik ~5 s, kemudian laluan baharu
+  ke depan (2.6 km).
+- Kini app kira semula dahulu (sekali bagi setiap episod membelakangi laluan); banner "Pusing balik bila selamat" hanya jika laluan baharu
+  pun masih di belakang (kes 28 Dis). Tanpa liputan: banner terus dibenarkan. BELUM diuji di jalan.
