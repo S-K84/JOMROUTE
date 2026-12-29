@@ -219,3 +219,11 @@ Kelemahan diketahui: selepas belok ke jalan tanpa data, tanda had laju boleh kek
 Rakaman 29 Dis: had 90 jalan besar masih terpapar di jalan kecil selepas belok kiri. Kini belok / belok tajam, bulatan dan
 pusing balik memadam had lama serta-merta jika jalan baharu tiada data. Cabang, susur dan gabung kekal peraturan 300 m;
 jalan yang sama kekal 1 km. Belum disahkan di telefon.
+
+## 29 Dis 2026: berhenti mendesak pusing balik; nama jalan di luar laluan daripada peta vektor (2026.12.29-d, uji)
+- Rakaman 18:58: pemandu tahu jalan lain dan terus ke depan; setiap laluan baharu masih di belakang, jadi "Pusing balik bila selamat"
+  kekal ~1.5 minit. Selepas > 300 m dari tempat banner mula keluar, ia diganti "Mencari laluan baharu" sehingga kereta semula
+  menghala ikut laluan (`state.backFrom`). Tanpa liputan banner asal kekal. Ruginya: kalau memang tersilap arah, peringatan hilang.
+- Pil nama jalan di luar laluan menyebut lorong tepi (Jalan IP 19, Jalan SI 8/1) kerana `whereAmI` memberi jalan bagi alamat terdekat.
+  Kini dibaca daripada jubin peta vektor (`roadUnderCar`); peta lama / tiada data masih guna server. Pil di luar navigasi tidak berubah.
+- Tanda had laju (29-c) belum teruji di jalan: tiada tanda keluar dalam perjalanan ini.

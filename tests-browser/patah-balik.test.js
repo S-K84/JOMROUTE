@@ -91,3 +91,48 @@ test(FILE + ': tunggu laluan baharu dahulu; jika ia ke depan, tidak pernah dimin
   } finally { await close(); }
 });
 }
+
+// Rakaman 29 Dis 2026, 18:58 (saluran uji dahulu): pemandu tahu jalan lain dan terus ke depan; setiap laluan baharu masih di belakang,
+// jadi banner mendesak "pusing balik" ~1.5 minit. Selepas 300 m ia berhenti mendesak.
+for (const [lang, turn, find] of [['ms', 'Pusing balik bila selamat', 'Mencari laluan baharu'], ['en', 'Turn around when safe', 'Finding a new route']]) {
+  test(`IndexUji.html (${lang}): terus juga > 300 m selepas diminta pusing → "${find}"; pusing semula → arahan biasa`, async () => {
+    const { page, errors, close } = await open('IndexUji.html');
+    try {
+      await start(page, lang);
+      let r;
+      for (const lat of [3.1504, 3.1508, 3.1512, 3.1520, 3.1526]) r = await go(page, lat, 0, 36);
+      assert.strictEqual(r.road, turn, 'kurang 300 m: masih minta pusing balik');
+      for (const lat of [3.1534, 3.1542, 3.1550]) r = await go(page, lat, 0, 36);
+      assert.deepStrictEqual([r.road, r.dist, r.faded], [find, '', false], 'sudah > 300 m');
+      r = await go(page, 3.1550, 0, 0);
+      assert.strictEqual(r.road, find, 'berhenti: kekal');
+      for (const lat of [3.1544, 3.1536]) r = await go(page, lat, 180, 36);
+      assert.ok(r.road !== find && r.road !== turn, r.road);
+      assert.deepStrictEqual(errors, []);
+    } finally { await close(); }
+  });
+}
+
+// Rakaman 29 Dis 2026: di luar laluan, pil bertukar-tukar nama lorong tepi (geocode alamat terdekat) walaupun kereta di jalan besar.
+test('IndexUji.html: peta vektor, di luar laluan → pil ikut jalan DI BAWAH kereta, bukan alamat lorong tepi', async () => {
+  const { page, errors, close } = await open('IndexUji.html', null, { vector: true, labels: true });
+  try {
+    await page.waitForFunction(() => window.__glReady === true, null, { timeout: 15000 });
+    await start(page, 'ms');
+    const pil = async (lats, features) => {
+      await page.evaluate(features => { window.__glMap._ml.querySourceFeatures = () => features; }, features);
+      let r;
+      for (const lat of lats) r = await go(page, lat, 0, 36);
+      return r.pill;
+    };
+    const jalan = (name, coordinates) => ({ type: 'Feature', properties: name ? { name } : {}, geometry: { type: 'LineString', coordinates } });
+    // Lorong tepi melintang betul-betul di bawah kereta; jalan besar selari ~11 m ke timur
+    const dua = [jalan('Jalan SI 8/1', [[101.699, 3.1520], [101.701, 3.1520]]), jalan('Jalan Indah Puteri', [[101.7001, 3.149], [101.7001, 3.160]])];
+    assert.strictEqual(await pil([3.1508, 3.1512, 3.1516, 3.1520], dua), 'Jalan Indah Puteri');
+    // Jalan tanpa nama: pil kosong, jangan pinjam nama jalan yang jauh
+    assert.strictEqual(await pil([3.1524], [jalan('', [[101.7, 3.149], [101.7, 3.160]]), jalan('Jalan Jauh', [[101.71, 3.149], [101.71, 3.160]])]), '');
+    // Peta belum ada data: kembali guna nama daripada server
+    assert.strictEqual(await pil([3.1528], []), 'Jln Indah Puteri');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
