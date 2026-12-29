@@ -1,0 +1,64 @@
+// "Laluan biasa saya" (29 Dis 2026, saluran uji): satu titik jalan pintas disimpan bagi satu destinasi, ditawarkan sebagai kad.
+const test = require('node:test');
+const assert = require('node:assert');
+const { open, ROUTE } = require('./harness');
+
+async function start(page) {
+  await page.evaluate(async route => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    setS('prayerRemind', false); hideAsk();
+    window.__via = [];
+    window.__override = { getRoute: a => {
+      const via = a[3].via; window.__via.push(via);
+      return [Object.assign(JSON.parse(JSON.stringify(route)), via ? { summary: 'Jalan Pintas' } : {})];
+    } };
+    state.manualLoc = false;
+    setMe({ lat: route.steps[0].lat, lng: route.steps[0].lng, speed: 0, t: Date.now() }); await w(50);
+    planRoute({ title: 'Rumah Ujian', lat: 3.2, lng: 101.8 }); await w(400);
+  }, ROUTE);
+}
+
+test('IndexUji.html: tekan lama → simpan → kad laluan biasa; Mula guna titik itu secara senyap', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    await start(page);
+    await page.evaluate(() => onLongPress({ lat: 3.17, lng: 101.75 }));
+    await page.click('[data-lp="biasa"]');
+    await page.waitForSelector('.route-card:nth-child(2)');
+    const r = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.route-card')].map(c => c.textContent);
+      const dipilih = state.selRoute, tanpaPilih = !!state.via;
+      pickRoute(1); startNav();
+      const pill = $('viaPill').textContent, via = routeOpts().via, penanda = !!state.viaMarker;
+      reachedVia();
+      return { cards, dipilih, tanpaPilih, pill, via, penanda, selepas: state.via };
+    });
+    assert.ok(r.cards[1].includes('Laluan biasa saya'), r.cards.join(' | '));
+    assert.deepStrictEqual([r.dipilih, r.tanpaPilih, r.penanda, r.selepas], [0, false, false, null]);
+    assert.strictEqual(r.pill, '⭐ Laluan biasa ✕');
+    assert.deepStrictEqual(r.via, { lat: 3.17, lng: 101.75 });
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('IndexUji.html: tidak ikut laluan biasa → titik dilepaskan; boleh dipadam', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    await start(page);
+    const r = await page.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      saveBiasa({ lat: 3.17, lng: 101.75 }); await w(500);
+      pickRoute(1); startNav(); await w(100);
+      const awal = !!state.via, me = state.me;
+      setMe({ lat: me.lat - 0.02, lng: me.lng - 0.02, speed: 40, t: Date.now() }); await w(400);
+      const lepas = state.via;
+      cancelRoute();
+      planRoute({ title: 'Rumah Ujian', lat: 3.2, lng: 101.8 }); await w(500);
+      const ada = state.routes.length;
+      delBiasa();
+      return { awal, lepas, ada, tinggal: state.routes.length, simpan: biasaList().length };
+    });
+    assert.deepStrictEqual(r, { awal: true, lepas: null, ada: 2, tinggal: 1, simpan: 0 });
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});

@@ -291,7 +291,7 @@ test('garis biru dilukis daripada `detail` (butiran jalan) bila ada, jatuh balik
   const fs = require('node:fs'), path = require('node:path');
   for (const f of ['Index.html', 'IndexUji.html']) {
     const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    assert.strictEqual((h.match(/decodePolyline\(\w+\.detail \|\| \w+\.polyline\)/g) || []).length, 3, f);
+    assert.strictEqual((h.match(/decodePolyline\(\w+\.detail \|\| \w+\.polyline\)/g) || []).length, f === 'IndexUji.html' ? 4 : 3, f);   // uji: + kad laluan biasa
     assert.ok(!/decodePolyline\(\w+\.polyline\) \}\)/.test(h), f);
   }
 });
