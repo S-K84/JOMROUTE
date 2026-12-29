@@ -186,9 +186,10 @@ test(FILE + ': soalan "kamera masih ada?" tunggu bila belokan dekat; dibatalkan 
 });
 }
 
-// Rakaman 29 Dis 2026: had 90 jalan besar masih terpapar selepas belok ke jalan kecil (saluran uji dahulu).
-test('IndexUji.html: tanda had laju hilang TERUS selepas belok / masuk bulatan ke bahagian tanpa data', async () => {
-  const { page, errors, close } = await open('IndexUji.html');
+for (const FILE of ['Index.html', 'IndexUji.html']) {
+// Rakaman 29 Dis 2026: had 90 jalan besar masih terpapar selepas belok ke jalan kecil (saluran uji dahulu; disalin ke app biasa).
+test(FILE + ': tanda had laju hilang TERUS selepas belok / masuk bulatan ke bahagian tanpa data', async () => {
+  const { page, errors, close } = await open(FILE);
   try {
     await drive(page, 'Di bulatan, ambil susur keluar ke-2', 'ms');
     const data = (k, from, to) => page.evaluate(([k, from, to]) => {
@@ -212,3 +213,4 @@ test('IndexUji.html: tanda had laju hilang TERUS selepas belok / masuk bulatan k
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+}

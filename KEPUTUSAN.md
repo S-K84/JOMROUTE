@@ -227,3 +227,9 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
 - Pil nama jalan di luar laluan menyebut lorong tepi (Jalan IP 19, Jalan SI 8/1) kerana `whereAmI` memberi jalan bagi alamat terdekat.
   Kini dibaca daripada jubin peta vektor (`roadUnderCar`); peta lama / tiada data masih guna server. Pil di luar navigasi tidak berubah.
 - Tanda had laju (29-c) belum teruji di jalan: tiada tanda keluar dalam perjalanan ini.
+
+## 29 Dis 2026: versi c dan d disalin ke app biasa (2026.12.29-e)
+- Pemilik minta ("ya salin ke app biasa") selepas perjalanan 21:53–21:58: tanda had laju hilang terus selepas belok (c), berhenti mendesak
+  pusing balik selepas 300 m dan nama jalan luar laluan daripada peta vektor (d).
+- Belum teruji di jalan: "Mencari laluan baharu" (tidak tercetus) dan tanda had laju (tiada tanda pada laluan itu). Pemilik dimaklumkan.
+- Digabung tiga hala (asas: IndexUji sebelum 29-c); beza lama antara dua fail tidak disalin.
