@@ -185,3 +185,30 @@ test(FILE + ': soalan "kamera masih ada?" tunggu bila belokan dekat; dibatalkan 
   } finally { await close(); }
 });
 }
+
+// Rakaman 29 Dis 2026: had 90 jalan besar masih terpapar selepas belok ke jalan kecil (saluran uji dahulu).
+test('IndexUji.html: tanda had laju hilang TERUS selepas belok / masuk bulatan ke bahagian tanpa data', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    await drive(page, 'Di bulatan, ambil susur keluar ke-2', 'ms');
+    const data = (k, from, to) => page.evaluate(([k, from, to]) => {
+      setS('speedLimit', -1);
+      const r = state.routes[state.selRoute];
+      state.slRoute = r; state.slBusy = true;   // jangan muat data had laju sebenar
+      state.slInt = [{ s: r.steps[k].at + from, e: r.steps[k].at + to, v: 90, off: 0 }];
+    }, [k, from, to]);
+    const limit = async (lat, lng = LNG) => { await at(page, lat, lng); return page.evaluate(() => state.roadLimit); };
+    // Data tamat betul-betul di mulut bulatan
+    await data(1, -90, 0);
+    assert.strictEqual(await limit(3.1445), 90, 'sebelum bulatan');
+    assert.strictEqual(await limit(...ring[4]), 90, '~20 m ke dalam: hujung data');
+    assert.strictEqual(await limit(3.14560), 0, 'sudah melepasi bulatan');
+    // Data tamat 100 m sebelum belok kanan (3.162)
+    for (let la = 3.1464; la < 3.1603; la += 0.0008) await limit(la);
+    await data(2, -200, -100);
+    assert.strictEqual(await limit(3.16040), 90, 'ada data');
+    for (const la of [3.1611, 3.1616]) assert.strictEqual(await limit(la), 90, 'sebelum belok, jalan sama');
+    assert.strictEqual(await limit(3.16220), 0, '~20 m selepas belok');
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
