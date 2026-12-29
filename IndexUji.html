@@ -5701,10 +5701,14 @@ function updateRoadLimit() {
   if (S.speedLimit !== -1) return;
   const v = state.slRoute === r ? speedAt(state.slInt, along) : 0;
   if (v) { state.roadLimit = v; state.roadLimitAt = along; }
-  // Tiada data lagi: kekal 300 m selepas belok / bulatan, atau 1 km jika masih jalan yang sama (rakaman 27 Dis 2026: had 90
-  // dalam OSM tamat 749 m sebelum bulatan)
-  else if (state.roadLimit && along - (state.roadLimitAt || 0) >
-    (r.steps.some(st => st.at > (state.roadLimitAt || 0) && st.at <= along) ? 300 : 1000)) state.roadLimit = 0;
+  // Tiada data lagi: hilang TERUS selepas belok / bulatan / pusing balik (rakaman 29 Dis 2026: 90 masih di jalan kecil);
+  // di jalan yang sama kekal 1 km (rakaman 27 Dis 2026: had 90 dalam OSM tamat 749 m sebelum bulatan), atau 300 m jika
+  // ada langkah lain (cabang, susur, gabung). 40 m: speedAt memanjangkan selang 30 m, jadi had lama masih terbaca selepas simpang.
+  else if (state.roadLimit) {
+    const last = state.roadLimitAt || 0, lepas = along - last;
+    if (r.steps.some(st => /^(turn-(left|right|sharp)|uturn|roundabout)/.test(st.maneuver || '') && st.at > last - 40 && st.at <= along) ||
+      lepas > (r.steps.some(st => st.at > last && st.at <= along) ? 300 : 1000)) state.roadLimit = 0;
+  }
   if (state.shownLimit !== curLimit()) { state.shownLimit = curLimit(); state.limSince = Date.now(); renderSpeedSign(); }
   if (shouldSayLimit(state, state.shownLimit, Date.now())) speak(VOICE[voiceLang].limit(fmtSpeed(state.shownLimit)), 'speed');
 }

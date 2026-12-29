@@ -213,3 +213,9 @@ Sudah dilihat di telefon: bulatan, had laju 90, kamera laju, kira semula. BELUM 
 banner pusing balik (2026.12.29-a). Beza lain (kad lokasi, warna trafik, pindah data, tapisan jalan tepi) TIDAK disalin.
 
 Kelemahan diketahui: selepas belok ke jalan tanpa data, tanda had laju boleh kekal sehingga 300 m dari data terakhir.
+
+## 29 Dis 2026: tanda had laju hilang terus selepas belok (2026.12.29-c, uji)
+
+Rakaman 29 Dis: had 90 jalan besar masih terpapar di jalan kecil selepas belok kiri. Kini belok / belok tajam, bulatan dan
+pusing balik memadam had lama serta-merta jika jalan baharu tiada data. Cabang, susur dan gabung kekal peraturan 300 m;
+jalan yang sama kekal 1 km. Belum disahkan di telefon.
