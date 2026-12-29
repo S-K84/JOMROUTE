@@ -1871,6 +1871,7 @@ const EN = {
   'Tetapkan lokasi': 'Set location', 'Tetapkan': 'Set', 'Destinasi': 'Destination', 'Destinasi yang anda tuju akan muncul di sini.':
     'Destinations you go to will appear here.', 'Mula': 'Go', 'Pulang ke rumah?': 'Heading home?', 'Ke tempat kerja?': 'Going to work?', 'Navigasi terus dengan laluan disyorkan': 'Start navigation on the recommended route', 'Cadangan perjalanan': 'Trip suggestions', 'Pagi: ke tempat kerja': 'Morning: to work', 'petang: pulang ke rumah': 'evening: heading home', 'Isnin–Jumaat. Bila anda buka aplikasi pukul 6–10 pagi atau 4–9 petang, JomRoute bertanya sekali sehari. Simpan Rumah & Kerja dahulu.': 'Monday–Friday. When you open the app between 6–10 am or 4–9 pm, JomRoute asks once a day. Save Home & Work first.', 'Kongsi': 'Share', 'Kongsi ke WhatsApp': 'Share to WhatsApp',
   'Elak tol': 'Avoid tolls', '✓ Elak tol': '✓ Avoid tolls', 'Terpantas': 'Fastest', 'Tiada laporan di laluan ini': 'No reports on this route', '⛴️ Termasuk feri': '⛴️ Includes a ferry',
+  'Sekarang': 'Now', 'Bulatan': 'Roundabout', 'Pusing balik bila selamat': 'Turn around when safe',
   'Kemudian': 'Then', 'Tamat navigasi': 'End navigation', 'Senarai belokan': 'Turn list', 'Lihat senarai belokan': 'View turn list',
   'Belokan seterusnya': 'Next turns', 'Laporan di hadapan': 'Reports ahead', 'Destinasi ': 'Destination ',
   'Tiada lagi belokan. Teruskan ke destinasi.': 'No more turns. Continue to your destination.',
@@ -2190,6 +2191,7 @@ const EN = {
 };
 // Corak untuk teks bernombor / berstruktur. Fungsi menerima padanan; tr() menterjemah bahagian dalam.
 const EN_RULES = [
+  [/^Keluar ke-(\d+)$/, m => m[1] + (['', 'st', 'nd', 'rd'][m[1]] || 'th') + ' exit'],
   [/^Bertolak esok pukul (.+)$/, m => 'Leave tomorrow at ' + tr(m[1])], [/^Bertolak pukul (.+)$/, m => 'Leave at ' + tr(m[1])], [/^Bertolak sekarang\. Anggaran tiba (.+)$/, m => 'Leave now. Estimated arrival ' + tr(m[1])],
   [/^🙏 (\d+) pemandu berterima kasih atas laporan anda \(\+(\d+) mata\)$/,
     m => '🙏 ' + m[1] + ' drivers thanked you for your reports (+' + m[2] + ' points)'],
@@ -3723,11 +3725,11 @@ map.on('click', e => {
   }
 });
 
-// Nama jalan semasa: semasa navigasi diambil dari laluan (percuma); selain itu dari server, jarang-jarang.
-function updateStreet() {
+// Nama jalan semasa: semasa navigasi diambil dari laluan (percuma); selain itu (atau di luar laluan) dari server, jarang-jarang.
+function updateStreet(minMs, minM) {
   const me = state.me; if (!me || !token || offline) return;
   const last = state.lastStreet;
-  if (last && (Date.now() - last.t < 180000 || dist(me, last) < 300)) return;
+  if (last && (Date.now() - last.t < (minMs || 180000) || dist(me, last) < (minM || 300))) return;
   state.lastStreet = { lat: me.lat, lng: me.lng, t: Date.now() };
   call('whereAmI', token, me.lat, me.lng).then(r => { state.street = fixRoad(r.road); state.streetAt = { lat: me.lat, lng: me.lng }; setStreet(state.street); }).catch(() => {});
 }
@@ -3748,7 +3750,13 @@ document.addEventListener('pointerdown', () => {
 }, true);
 // Semasa navigasi, nama dari server yang sudah > 300 m di belakang disorok (server hanya ditanya setiap >= 3 minit)
 function streetNear(name, at, me) { return name && at && me && dist(me, at) <= 300 ? name : ''; }
-function setStreet(s) { s = s || ''; if (state.streetShown !== s) { state.streetShown = s; $('street').textContent = s; } }
+function setStreet(s) {
+  s = s || ''; if (state.streetShown === s) return;
+  const el = $('street'), h = el.offsetHeight;
+  state.streetShown = s; el.textContent = s;
+  // Kereta diletakkan ikut tinggi pil; nama dua baris meninggikan pil SELEPAS followMe, jadi kira semula (rakaman 27 Dis 2026)
+  if (state.navigating && state.follow && el.offsetHeight !== h) followMe(false);
+}
 
 // Server anggap pengguna aktif selama 180 s, dan had 'location' ialah 400/jam. Dahulu lokasi dihantar setiap 50 m —
 // pada 60 km/j itu ~1,200 panggilan sejam (had habis dalam ~20 minit, dan setiap panggilan memegang kunci skrip).
@@ -4467,6 +4475,31 @@ function stepLabel(st) { return st.road || st.text; }
 // Nama jalan yang SEDANG dilalui untuk pil bawah ('' = tiada, guna nama server); laluan lama tanpa `here` kekal guna `road`
 function stepStreet(st) { return st.here !== undefined ? st.here : st.road; }
 
+/** Nombor susur keluar bulatan daripada ayat arahan Google (0 = bukan bulatan / tidak disebut). */
+function rbExit(st) {
+  if (!st || !/roundabout/.test(st.maneuver || '')) return 0;
+  const m = String(st.text || '').match(/\b(\d{1,2})(?:st|nd|rd|th)\s+exit\b|(?:keluar(?:an)?|susur)\s+(?:yang\s+)?(?:ke[-\s]?(\d{1,2})\b|(pertama|kedua|ketiga|keempat|kelima|keenam))/i);
+  if (!m) return 0;
+  return Number(m[1] || m[2]) || ['pertama', 'kedua', 'ketiga', 'keempat', 'kelima', 'keenam'].indexOf(m[3].toLowerCase()) + 1;
+}
+/** Kedudukan (along) kereta keluar dari bulatan langkah k; 0 = langkah itu bukan bulatan. Google hanya memberi titik MASUK,
+ *  jadi keluar dikira dari garisan laluan: hujung lengkok terakhir sebelum 30 m jalan lurus (had 200 m / belokan seterusnya). */
+function rbEnd(r, k) {
+  const st = r && r.steps[k];
+  if (!st || !/roundabout/.test(st.maneuver || '')) return 0;
+  if (st.rbEnd) return st.rbEnd;
+  const max = Math.min(r.steps[k + 1] ? r.steps[k + 1].at : r.total, st.at + 200);
+  const pt = d => { const p = slicePts(r, d, d)[0]; return { lat: p[0], lng: p[1] }; };
+  const hala = d => bearing(pt(d), pt(d + 5));
+  let last = 0;
+  for (let d = st.at; d < max && d + 10 <= r.total; d += 5) {
+    if (Math.abs(angDiff(hala(d), hala(d + 5))) > 5) last = d + 10;   // > 5° setiap 5 m = lengkok jejari < ~57 m
+    else if (last ? d - last >= 30 : d - st.at >= 60) break;
+  }
+  st.rbEnd = Math.min(max, Math.max(st.at + 30, last + 5));
+  return st.rbEnd;
+}
+
 function startNav() {
   if (!state.routes.length || !state.me) return;
   stopPreview();
@@ -4480,7 +4513,7 @@ function startNav() {
   state.routePts = state.routes[state.selRoute].pts;
   if (window.__glPrefetch) window.__glPrefetch(state.routePts);   // jubin laluan disimpan awal (peta kekal ada jika isyarat putus)
   state.stepIdx = 0; state.meSeg = 0; state.spoken = {};
-  state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.driftCount = 0; state.prevOff = null; state.stopSince = 0; state.saidNear = false; state.lastTickT = 0;
+  state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.driftCount = 0; state.prevOff = null; state.stopSince = 0; state.saidNear = false; state.lastTickT = 0; state.backFacing = 0; state.turnBack = false; state.backAsked = false; state.backTried = false;
   state.jamSaid = new Set(); state.jamAhead = null;
   state.navId = (state.navId || 0) + 1; state.fasterAt = Date.now();
   state.trip = S.travel !== 'walk' && !state.via ? { t: Date.now(), pred: state.routes[state.selRoute].durationSec, dest: state.dest, mode: etaKey() } : null;
@@ -4563,20 +4596,33 @@ function onNavTick() {
   // Menyimpang (3 Dis 2026: terus lurus pada selekoh, banner beku ~9 s sebelum > 60 m): > 30 m dari garisan DAN makin jauh, 2 bacaan
   const drifting = loc.off > Math.max(30, (me.acc || 0) * 1.5) && state.prevOff != null && loc.off > state.prevOff + 2 && (me.speed || 0) > 5;
   state.driftCount = drifting ? (state.driftCount || 0) + 1 : 0; state.prevOff = loc.off;
-  document.getElementById('navTop').classList.toggle('off', loc.off > 30 && (me.speed || 0) > 5);   // banner lama tidak lagi betul
-  const wantRr = state.offCount >= 2 || wrongWay || state.driftCount >= 2;
+  // Kereta bergerak membelakangi laluan: kira semula DAHULU; hanya jika laluan baharu pun masih di belakang, banner minta pusing balik
+  // (rakaman 28 Dis 2026: banner pudar "belok kiri" yang makin jauh; 29 Dis: disuruh patah balik ~5 s walaupun laluan ke depan wujud).
+  // Berhenti: keadaan lama dikekalkan.
+  if (moving && segH != null) {
+    const belakang = Math.abs(angDiff(segH, state.heading)) > 120 && loc.along >= rbEnd(r, state.stepIdx) &&
+      (loc.off > 25 || loc.along < 30 || state.maxAlong - loc.along > 40);
+    state.backFacing = belakang ? (state.backFacing || 0) + 1 : 0;
+    if (!belakang) state.backTried = false;
+    state.turnBack = state.backFacing >= 2 && !!state.backTried;
+  }
+  document.getElementById('navTop').classList.toggle('off', !state.turnBack && loc.off > 30 && (me.speed || 0) > 5);   // banner lama tidak lagi betul
+  const needRr = state.backFacing >= 2 && !state.backTried;
+  const wantRr = state.offCount >= 2 || wrongWay || needRr || state.driftCount >= 2;
   const rrGap = rerouteGapMs(state.rrTimes, Date.now());   // 10 s; 20 s bila sudah 3 kiraan semula dalam 60 s (jimat kuota Maps)
   if (wantRr && Date.now() - state.lastReroute <= rrGap) state.rrWait = (state.rrWait || 0) + 1;   // diagnostik: bacaan yang ditahan jeda
   if (wantRr && Date.now() - state.lastReroute > rrGap) {   // kiraan semula ~2 s
     state.lastReroute = Date.now();
     state.rrTimes = (state.rrTimes || []).filter(t => Date.now() - t < 60000).concat(Date.now());
+    // backAsked → backTried bila laluan baharu dipasang (resetNavRoute). Tanpa liputan tiada laluan baharu: terus benarkan banner.
+    if (state.backFacing) state[offline ? 'backTried' : 'backAsked'] = true;
     if (offline) {
       toast('📵 Anda di luar laluan. Kembali ke garisan biru — laluan baharu dikira bila ada liputan.');
     } else {
       toast('🔄 Mengira semula laluan ke ' + (state.dest.title || 'destinasi') + '…');
       speak(VOICE[voiceLang].reroute, 'reroute');
       // Diagnostik pemilik (baris "Skrin:" di ☰): kenapa kiraan semula lambat (2 Dis 2026: 2 rakaman, punca kedua belum jelas)
-      const ev = { t: Date.now(), why: wrongWay ? 'salah-arah' : state.offCount >= 2 ? 'keluar' : 'menyimpang', off: Math.round(loc.off), lim: Math.round(offLimit),
+      const ev = { t: Date.now(), why: wrongWay || needRr ? 'salah-arah' : state.offCount >= 2 ? 'keluar' : 'menyimpang', off: Math.round(loc.off), lim: Math.round(offLimit),
         acc: Math.round(me.acc || 0), kmh: Math.round(me.speed || 0), wait: state.rrWait || 0 };
       state.rrWait = 0; window.__rr = (window.__rr || []).concat(ev).slice(-3);
       planRoute(state.dest, true).then(() => { ev.ms = Date.now() - ev.t; });
@@ -4587,7 +4633,11 @@ function onNavTick() {
   let k = state.stepIdx;
   while (k + 1 < r.steps.length && r.steps[k + 1].at <= loc.along + 10) k++;
   state.stepIdx = k;
-  setStreet(stepStreet(r.steps[k]) || streetNear(state.street, state.streetAt, state.me));
+  if (loc.off > Math.max(40, (me.acc || 0) * 1.5)) {
+    // Di luar laluan: nama langkah laluan sudah salah. Tanya server (>= 15 s & 100 m, jimat kuota); nama lama > 200 m tidak dipapar.
+    updateStreet(15000, 100);
+    setStreet(state.streetAt && dist(state.me, state.streetAt) <= 200 ? state.street : '');
+  } else setStreet(stepStreet(r.steps[k]) || streetNear(state.street, state.streetAt, state.me));
 
   // Arahan suara: 800 m (lebuh raya), 300 m dan "sekarang"
   const next = r.steps[k + 1];
@@ -4637,6 +4687,7 @@ function rerouteGapMs(times, now) {
 function resetNavRoute() {
   state.routePts = state.routes[state.selRoute].pts; state.stepIdx = 0; state.meSeg = 0; state.spoken = {};
   state.maxAlong = 0; state.offCount = 0; state.backCount = 0; state.driftCount = 0; state.prevOff = null; state.meAlong = 0; state.stopSince = 0;
+  if (state.backAsked) { state.backTried = true; state.backAsked = false; }
   syncDrive();
   if (window.__glPrefetch) window.__glPrefetch(state.routePts);   // laluan baharu (kira semula / lebih pantas / singgah)
 }
@@ -4947,7 +4998,7 @@ function checkPrayer() {
   for (const [k, ms, en] of PRAYERS) {
     const t = state.prayerCache.t[k].getTime(), key = day + k;
     if (said.has(key) || now < t - 10 * 60000 || now > t + 20 * 60000) continue;
-    if (askBusy()) return;                                   // cuba lagi pada bacaan GPS seterusnya
+    if (askBusy() || turnSoon()) return;                     // cuba lagi pada bacaan GPS seterusnya
     said.add(key);
     const name = voiceLang === 'en' ? en : ms, mins = Math.round((t - now) / 60000);
     speak(mins > 0 ? VOICE[voiceLang].prayerSoon(name, mins) : VOICE[voiceLang].prayer(name), 'info');
@@ -4957,12 +5008,23 @@ function checkPrayer() {
   }
 }
 
+/** Belokan terlalu dekat untuk kad soalan? Kad hidup 15 s, jadi ia mesti hilang >= 150 m sebelum belokan; juga dalam bulatan
+ *  (rakaman 27 Dis 2026: kad waktu Asar menutup kereta & simpang 80 m sebelum belok). */
+function turnSoon() {
+  if ((state.meAlong || 0) < rbEnd(state.routes[state.selRoute], state.stepIdx)) return true;
+  const d = state.nextTurnDist;
+  return d != null && d < 150 + (state.me.speed || 0) / 3.6 * 15;
+}
+
 /** Belokan akan datang: [{st, d}] — d = jarak dari belokan sebelumnya (pertama: dari kedudukan anda). */
 function upcomingTurns() {
   const r = state.routes[state.selRoute], out = [];
   const along = state.meAlong || 0;
-  for (let k = state.stepIdx + 1; k < r.steps.length; k++) {
-    out.push({ st: r.steps[k], d: k === state.stepIdx + 1 ? r.steps[k].at - along : r.steps[k - 1].distM });
+  // Masih dalam bulatan: arahan bulatan kekal (jarak = ke tempat keluar) sehingga kereta keluar
+  const end = rbEnd(r, state.stepIdx), k0 = along < end ? state.stepIdx : state.stepIdx + 1;
+  for (let k = k0; k < r.steps.length; k++) {
+    // now: sudah di bulatan (dari 10 m sebelum masuk) — tiada jarak, supaya angka tidak melompat 10 m → 100 m (jarak ke tempat keluar)
+    out.push({ st: r.steps[k], now: k === state.stepIdx, d: k !== k0 ? r.steps[k - 1].distM : (k === state.stepIdx ? end : r.steps[k].at) - along });
   }
   const last = r.steps[r.steps.length - 1];
   out.push({ st: { maneuver: 'destination', road: 'Destinasi', text: 'Destinasi' },
@@ -4970,11 +5032,20 @@ function upcomingTurns() {
   return out;
 }
 
+const turnDist = t => t.now ? 'Sekarang' : fmtDist(Math.max(0, t.d));
+/** Tajuk banner: bulatan tanpa nama jalan yang sudah ada lencana = "Bulatan" sahaja (ayat penuh di sebelah lencana jadi 5 baris). */
+const bannerLabel = st => !st.road && rbExit(st) ? 'Bulatan' : stepLabel(st);
 function navHeader(t) {
   return `<div class="nav-arrow">${arrowSvg(t.st.maneuver, 64)}</div>
-    <div class="nav-txt"><div class="nav-dist">${fmtDist(Math.max(0, t.d))}</div>
-    <div class="nav-road">${esc(stepLabel(t.st))}</div></div>
-    ${t.st.exit ? `<span class="exit-badge">EXIT ${esc(t.st.exit)}</span>` : ''}`;
+    <div class="nav-txt"><div class="nav-dist">${turnDist(t)}</div>
+    <div class="nav-road">${esc(bannerLabel(t.st))}</div></div>
+    ${exitBadge(t.st)}`;
+}
+/** Lencana susur keluar: bulatan ("Keluar ke-2") atau lebuh raya ("EXIT 612"). */
+function exitBadge(st) {
+  const n = rbExit(st);
+  if (n) return `<span class="exit-badge">Keluar ke-${n}</span>`;
+  return st.exit ? `<span class="exit-badge">EXIT ${esc(st.exit)}</span>` : '';
 }
 
 /** Tukar teks elemen hanya bila nilainya berubah (dibanding nilai BM asal — terjemahan English menukar textContent). */
@@ -4986,13 +5057,16 @@ function setText(el, t) { if (el && el.__jkText !== t) { el.__jkText = t; el.tex
 function renderNav() {
   const r = state.routes[state.selRoute]; if (!r) return;
   const turns = upcomingTurns(), t0 = turns[0];
-  const topKey = JSON.stringify([t0.st.maneuver, stepLabel(t0.st), t0.st.exit || '', turns[1] ? turns[1].st.maneuver : null]);
+  const topKey = state.turnBack ? 'pusing-balik'
+    : JSON.stringify([t0.st.maneuver, stepLabel(t0.st), t0.st.exit || '', turns[1] ? turns[1].st.maneuver : null]);
   if (state.navTopKey !== topKey) {
     state.navTopKey = topKey;
-    $('navTop').innerHTML = navHeader(t0) +
-      (turns[1] ? `<div class="nav-then">Kemudian ${arrowSvg(turns[1].st.maneuver, 18)}</div>` : '');
+    $('navTop').innerHTML = state.turnBack
+      // Malaysia memandu di kiri: pusingan U ke kanan
+      ? `<div class="nav-arrow">${arrowSvg('uturn-right', 64)}</div><div class="nav-txt"><div class="nav-road">Pusing balik bila selamat</div></div>`
+      : navHeader(t0) + (turns[1] ? `<div class="nav-then">Kemudian ${arrowSvg(turns[1].st.maneuver, 18)}</div>` : '');
   }
-  setText($('navTop').querySelector('.nav-dist'), fmtDist(Math.max(0, t0.d)));
+  setText($('navTop').querySelector('.nav-dist'), turnDist(t0));
 
   const frac = Math.max(0, 1 - (state.meAlong || 0) / r.total);
   const leftM = r.distanceM * frac, leftSec = etaSec(r);
@@ -5038,9 +5112,9 @@ function renderTurns() {
   if (state.turnsTab === 'turns') {
     html = turns.slice(1).map(t => `<div class="turn-row">
         <div class="turn-icon">${arrowSvg(t.st.maneuver, 44)}</div>
-        <div class="turn-txt"><div class="turn-dist">${fmtDist(Math.max(0, t.d))}</div>
+        <div class="turn-txt"><div class="turn-dist">${turnDist(t)}</div>
           <div class="turn-road">${esc(stepLabel(t.st))}</div></div>
-        ${t.st.exit ? `<span class="exit-badge">EXIT ${esc(t.st.exit)}</span>` : ''}
+        ${exitBadge(t.st)}
       </div>`).join('') || '<div class="turn-empty">Tiada lagi belokan. Teruskan ke destinasi.</div>';
   } else {
     const ahead = reportsAhead();
@@ -5592,7 +5666,10 @@ function updateRoadLimit() {
   if (S.speedLimit !== -1) return;
   const v = state.slRoute === r ? speedAt(state.slInt, along) : 0;
   if (v) { state.roadLimit = v; state.roadLimitAt = along; }
-  else if (state.roadLimit && along - (state.roadLimitAt || 0) > 300) state.roadLimit = 0;   // tiada data lagi
+  // Tiada data lagi: kekal 300 m selepas belok / bulatan, atau 1 km jika masih jalan yang sama (rakaman 27 Dis 2026: had 90
+  // dalam OSM tamat 749 m sebelum bulatan)
+  else if (state.roadLimit && along - (state.roadLimitAt || 0) >
+    (r.steps.some(st => st.at > (state.roadLimitAt || 0) && st.at <= along) ? 300 : 1000)) state.roadLimit = 0;
   if (state.shownLimit !== curLimit()) { state.shownLimit = curLimit(); state.limSince = Date.now(); renderSpeedSign(); }
   if (shouldSayLimit(state, state.shownLimit, Date.now())) speak(VOICE[voiceLang].limit(fmtSpeed(state.shownLimit)), 'speed');
 }
@@ -5706,11 +5783,11 @@ function hideCamCard() { state.camCard = null; $('camCard').style.display = 'non
 const CAM_ASK_KEEP_MS = 7 * 86400000;
 function checkCamGone(along) {
   const list = state.camPass;
-  if (!list || !list.length || askBusy()) return;
+  if (!list || !list.length || askBusy() || turnSoon()) return;   // dekat belokan: tanya selepas melepasinya
   const i = list.findIndex(c => c.navId !== state.navId || along > c.a + 80);
   if (i < 0) return;
   const c = list.splice(i, 1)[0];
-  if (c.navId !== state.navId) return;
+  if (c.navId !== state.navId || along > c.a + 1000) return;   // tertangguh > 1 km: pemandu mungkin sudah tidak ingat
   const now = Date.now(), asked = getJSON('jk_camasked', {});
   if (asked[c.id] && now - asked[c.id] < CAM_ASK_KEEP_MS) return;
   asked[c.id] = now;

@@ -204,3 +204,12 @@ diatasi oleh catatan yang lebih baharu.
   ke depan (2.6 km).
 - Kini app kira semula dahulu (sekali bagi setiap episod membelakangi laluan); banner "Pusing balik bila selamat" hanya jika laluan baharu
   pun masih di belakang (kes 28 Dis). Tanpa liputan: banner terus dibenarkan. BELUM diuji di jalan.
+
+## 29 Dis 2026: pembaikan 27–29 Dis disalin ke app biasa (2026.12.29-b)
+
+Diminta pemilik selepas perjalanan 29 Dis (rakaman ke Nilai). Disalin: arahan & lencana bulatan, jarak "Sekarang",
+kad solat/kamera tunggu belokan, pil nama jalan, "U-turn" bukan nama jalan, had laju kekal di jalan sama, pusing balik.
+Sudah dilihat di telefon: bulatan, had laju 90, kamera laju, kira semula. BELUM dilihat: kad solat, "kamera masih ada?",
+banner pusing balik (2026.12.29-a). Beza lain (kad lokasi, warna trafik, pindah data, tapisan jalan tepi) TIDAK disalin.
+
+Kelemahan diketahui: selepas belok ke jalan tanpa data, tanda had laju boleh kekal sehingga 300 m dari data terakhir.

@@ -1,10 +1,10 @@
-// Rakaman iPhone 28 Dis 2026 (saluran uji dahulu): laluan bermula DI BELAKANG kereta. Banner hanya pudar dengan "belok kiri"
+// Rakaman iPhone 28 Dis 2026 (saluran uji dahulu; disalin ke app biasa 29 Dis): laluan bermula DI BELAKANG kereta. Banner hanya pudar dengan "belok kiri"
 // yang jaraknya makin jauh (740 m → 1.0 km), tidak pernah menyuruh pusing balik, dan pil kekal nama jalan lama.
 const test = require('node:test');
 const assert = require('node:assert');
 const { open, polyline } = require('./harness');
 
-const LNG = 101.7, FILE = 'IndexUji.html';
+const LNG = 101.7;
 const line = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
 // Laluan: dari kereta ke SELATAN 1.1 km, kemudian belok ke timur
 const PTS = line([3.150, LNG], [3.140, LNG], 40).concat(line([3.140, LNG], [3.140, 101.71], 40).slice(1));
@@ -37,6 +37,7 @@ const go = (page, lat, heading, speed) => page.evaluate(async ([lat, heading, sp
     faded: top.classList.contains('off'), pill: $('street').textContent };
 }, [lat, heading, speed]);
 
+for (const FILE of ['Index.html', 'IndexUji.html']) {
 for (const [lang, text] of [['ms', 'Pusing balik bila selamat'], ['en', 'Turn around when safe']]) {
   test(`${FILE} (${lang}): laluan di belakang kereta → "${text}", pil tunjuk jalan sebenar; hilang selepas pusing`, async () => {
     const { page, errors, close } = await open(FILE);
@@ -89,3 +90,4 @@ test(FILE + ': tunggu laluan baharu dahulu; jika ia ke depan, tidak pernah dimin
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+}
