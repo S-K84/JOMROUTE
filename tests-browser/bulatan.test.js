@@ -1,4 +1,4 @@
-// Rakaman iPhone 27 Dis 2026 (saluran uji dahulu): arahan bulatan hilang sebaik kereta masuk, nombor susur keluar tidak
+// Rakaman iPhone 27 Dis 2026 (saluran uji dahulu; disalin ke app biasa 29 Dis): arahan bulatan hilang sebaik kereta masuk, nombor susur keluar tidak
 // ditunjuk, kad solat menutup peta 80 m sebelum belok, dan pil nama jalan dua baris menutup kereta.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -38,7 +38,7 @@ const at = (page, lat, lng) => page.evaluate(async ([lat, lng]) => {
     badge: badge ? badge.textContent : '' };
 }, [lat, lng]);
 
-const FILE = 'IndexUji.html';
+for (const FILE of ['Index.html', 'IndexUji.html']) {
 
 for (const [lang, text, badge] of [['ms', 'Di bulatan, ambil susur keluar ke-2 ke Persiaran Negeri', 'Keluar ke-2'],
   ['en', 'At the roundabout, take the 2nd exit onto Persiaran Negeri', '2nd exit']]) {
@@ -184,3 +184,4 @@ test(FILE + ': soalan "kamera masih ada?" tunggu bila belokan dekat; dibatalkan 
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+}
