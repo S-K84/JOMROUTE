@@ -92,11 +92,12 @@ test(FILE + ': tunggu laluan baharu dahulu; jika ia ke depan, tidak pernah dimin
 });
 }
 
-// Rakaman 29 Dis 2026, 18:58 (saluran uji dahulu): pemandu tahu jalan lain dan terus ke depan; setiap laluan baharu masih di belakang,
+for (const FILE of ['Index.html', 'IndexUji.html']) {
+// Rakaman 29 Dis 2026, 18:58 (saluran uji dahulu; disalin ke app biasa): pemandu tahu jalan lain dan terus ke depan; setiap laluan baharu masih di belakang,
 // jadi banner mendesak "pusing balik" ~1.5 minit. Selepas 300 m ia berhenti mendesak.
 for (const [lang, turn, find] of [['ms', 'Pusing balik bila selamat', 'Mencari laluan baharu'], ['en', 'Turn around when safe', 'Finding a new route']]) {
-  test(`IndexUji.html (${lang}): terus juga > 300 m selepas diminta pusing → "${find}"; pusing semula → arahan biasa`, async () => {
-    const { page, errors, close } = await open('IndexUji.html');
+  test(`${FILE} (${lang}): terus juga > 300 m selepas diminta pusing → "${find}"; pusing semula → arahan biasa`, async () => {
+    const { page, errors, close } = await open(FILE);
     try {
       await start(page, lang);
       let r;
@@ -114,8 +115,8 @@ for (const [lang, turn, find] of [['ms', 'Pusing balik bila selamat', 'Mencari l
 }
 
 // Rakaman 29 Dis 2026: di luar laluan, pil bertukar-tukar nama lorong tepi (geocode alamat terdekat) walaupun kereta di jalan besar.
-test('IndexUji.html: peta vektor, di luar laluan → pil ikut jalan DI BAWAH kereta, bukan alamat lorong tepi', async () => {
-  const { page, errors, close } = await open('IndexUji.html', null, { vector: true, labels: true });
+test(FILE + ': peta vektor, di luar laluan → pil ikut jalan DI BAWAH kereta, bukan alamat lorong tepi', async () => {
+  const { page, errors, close } = await open(FILE, null, { vector: true, labels: true });
   try {
     await page.waitForFunction(() => window.__glReady === true, null, { timeout: 15000 });
     await start(page, 'ms');
@@ -136,3 +137,4 @@ test('IndexUji.html: peta vektor, di luar laluan → pil ikut jalan DI BAWAH ker
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+}
