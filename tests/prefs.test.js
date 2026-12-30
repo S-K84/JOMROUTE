@@ -22,3 +22,20 @@ test('tetapan di server menyimpan "lokasi pernah dibenarkan" (geoOk): hanya bena
   ctx.savePrefs('g_C', JSON.stringify({}));
   assert.strictEqual(ctx.loadPrefs('g_C').geoOk, false);
 });
+
+test('pelayar kosong tidak memadam Rumah / Kerja / Kegemaran di server (30 Dis 2026)', () => {
+  const { ctx } = loadCode();
+  const P = (title, lat) => ({ title, sub: '', lat, lng: 101.7 });
+  const penuh = { home: P('Rumah', 3.1), work: P('Kerja', 3.2), favs: [P('Kegemaran', 3.3)], recent: [P('Lama', 3.4)] };
+  ctx.savePrefs('g_A', JSON.stringify({ t: 1000, places: penuh }));
+  ctx.savePrefs('g_A', JSON.stringify({ t: 2000, places: { home: null, work: null, favs: [], recent: [P('Baharu', 3.5)] } }));
+  const p = JSON.parse(JSON.stringify(ctx.loadPrefs('g_A')));
+  assert.deepStrictEqual([p.places.home.title, p.places.work.title, p.places.favs.length], ['Rumah', 'Kerja', 1]);
+  assert.deepStrictEqual(p.places.recent.map(x => x.title), ['Baharu', 'Lama']);
+  assert.strictEqual(p.t, 2001);   // lebih baharu daripada telefon kosong itu, jadi dimuatkan semula
+  // Perubahan biasa tetap disimpan; segerak dimatikan (places: null) tetap memadam
+  ctx.savePrefs('g_A', JSON.stringify({ t: 3000, places: { home: P('Rumah baharu', 3.6), work: null, favs: [], recent: [] } }));
+  assert.strictEqual(ctx.loadPrefs('g_A').places.work, null);
+  ctx.savePrefs('g_A', JSON.stringify({ t: 4000, places: null }));
+  assert.strictEqual(ctx.loadPrefs('g_A').places, null);
+});

@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2026.12.29-f';
+const APP_VERSION = '2026.12.29-g';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1231,7 +1231,6 @@ function savePrefs(token, json) {
   if (json.length > CONFIG.MAX_PREFS_CHARS) throw new Error('Data terlalu besar.');
   let data;
   try { data = cleanPrefs_(JSON.parse(json)); } catch (e) { throw new Error('Data tidak sah.'); }
-  const out = protectCell_(JSON.stringify(data));
   const lock = lock_();
   try {
     const sh = prefsSheet_();
@@ -1241,12 +1240,31 @@ function savePrefs(token, json) {
       const idx = sh.getRange(2, 1, last - 1, 1).getValues().findIndex(v => v[0] === userId);
       if (idx >= 0) rowNum = idx + 2;
     }
+    if (rowNum > 0) keepPlaces_(data, sh.getRange(rowNum, 2).getValue());
+    const out = protectCell_(JSON.stringify(data));
     if (rowNum > 0) sh.getRange(rowNum, 2, 1, 2).setValues([[out, new Date()]]);
     else if (last - 1 < CONFIG.MAX_PREFS_ROWS) sh.appendRow([userId, out, new Date()]);
     return { ok: true };
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Pelayar yang storannya kosong jangan memadam Rumah / Kerja / Kegemaran di server (berlaku 30 Dis 2026).
+ * Jika data masuk tiada ketiga-tiganya tetapi server ada, yang lama dikekalkan; `t` dinaikkan supaya telefon itu
+ * memuatkannya semula pada bukaan seterusnya. `places: null` (segerak dimatikan pengguna) tidak disentuh.
+ */
+function keepPlaces_(data, oldJson) {
+  const now = data.places;
+  if (!now || now.home || now.work || now.favs.length) return;
+  let old;
+  try { old = cleanPrefs_(JSON.parse(String(oldJson))).places; } catch (e) { return; }
+  if (!old || !(old.home || old.work || old.favs.length)) return;
+  const sama = (a, b) => Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
+  data.places = { home: old.home, work: old.work, favs: old.favs,
+    recent: now.recent.concat(old.recent.filter(o => !now.recent.some(n => sama(n, o)))).slice(0, 8) };
+  data.t += 1;
 }
 
 /** Padam data pengguna dari server (butang dalam Akaun & log masuk). */
