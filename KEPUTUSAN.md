@@ -240,3 +240,10 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
   dalam telefon sahaja, maks 10, satu arah). Kad "⭐ Laluan biasa saya" ditambah; pemilik memilih sendiri (bukan automatik).
 - Titik dilalui secara senyap (tiada "tiba di titik singgah"). Jika kereta makin jauh > 800 m dari titik, ia dilepaskan.
 - Satu panggilan `getRoute` tambahan setiap carian ke destinasi yang ada laluan biasa. BELUM diuji di telefon.
+
+## 30 Dis 2026: data kosong menimpa Rumah/Kerja/Kegemaran di server (2026.12.29-g)
+- Pemilik membuka app di pelayar yang tiada data; baris `DataPengguna` ditimpa dengan tempat kosong. Dipulihkan daripada
+  "JomRoute — Sandaran" 28 Dis (`t` dinaikkan supaya telefon memuatkannya).
+- Sebab telefon tidak memuatkan data lama dahulu BELUM diketahui. `savePrefs` kini mengekalkan Rumah/Kerja/Kegemaran lama
+  jika data masuk tiada ketiga-tiganya. Had: sesiapa yang sengaja membuang kesemuanya akan melihatnya kembali;
+  "Padam data" (`deletePrefs`) tetap memadam. Tetapan lain masih boleh ditimpa.
