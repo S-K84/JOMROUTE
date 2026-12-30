@@ -1935,7 +1935,8 @@ for (const file of FILES) for (const vector of [false, true]) test(`${file}: tek
       map.closePopup(); await w(200);
       return { hit, panelBack: getComputedStyle(document.getElementById('panel')).visibility };
     });
-    assert.deepStrictEqual(r.hit, ['go:true', 'home:true', 'work:true', 'fav:true'], JSON.stringify(r));
+    // Saluran uji: butang kelima "Laluan biasa" muncul semasa panel pilihan laluan
+    assert.deepStrictEqual(r.hit, ['go:true', 'home:true', 'work:true', 'fav:true'].concat(file === 'IndexUji.html' ? ['biasa:true'] : []), JSON.stringify(r));
     assert.strictEqual(r.panelBack, 'visible');      // panel kembali bila pop-up ditutup
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }

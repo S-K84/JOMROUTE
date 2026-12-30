@@ -471,6 +471,8 @@
     #map { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
     .lp-pin { font-size:34px; line-height:40px; text-align:center; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
     .lp-acts { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+    body.lp-open .maplibregl-popup { z-index:100000; }   /* pop-up di atas anak panah kereta */
+    .lp-acts.five { gap:3px; margin-top:4px; } .lp-acts.five button { padding-top:6px; padding-bottom:6px; }
     .lp-acts button { border:0; border-radius:10px; padding:9px 10px; font-weight:700; font-size:14px; text-align:left;
       background:var(--sheet-2); color:var(--fg); }
     .route-card .jam-warn { color:var(--t-red); font-weight:700; }
@@ -2064,6 +2066,10 @@ const EN = {
   'Cuba kategori lain, atau taip nama tempat di kotak carian.': 'Try another category, or type a place name in the search box.',
   'Cuba destinasi yang dekat dengan jalan raya, atau tukar mod perjalanan.':
     'Try a destination near a road, or change the travel mode.', 'Titik singgah dibatalkan.': 'Stop cancelled.',
+  '⭐ Laluan biasa: lalu titik ini': '⭐ My usual route: go via here', '⭐ Laluan biasa disimpan.': '⭐ Usual route saved.',
+  '⭐ Laluan biasa saya': '⭐ My usual route', 'Padam laluan biasa': 'Delete usual route', 'Laluan biasa dipadam.': 'Usual route deleted.',
+  'Laluan biasa tidak dapat dikira.': 'Could not calculate your usual route.', '⭐ Laluan biasa ✕': '⭐ Usual route ✕',
+  'Laluan biasa dibatalkan.': 'Usual route cancelled.',
   // Pentadbir
   'Tersimpan': 'Saved', 'Anda sudah mencadang kamera di sini.': 'You have already suggested a camera here.', 'Senarai cadangan penuh. Cuba lagi nanti.': 'The suggestion list is full. Try again later.', 'Cadangan tidak dijumpai.': 'Suggestion not found.',
   '📷 Cadang kamera di sini': '📷 Suggest a camera here', 'Cadangan kamera dihantar. Pemilik akan menyemaknya. Terima kasih! 🙏': 'Camera suggestion sent. The owner will review it. Thank you! 🙏', 'Seseorang sudah mencadang kamera di sini. Cadangan anda ditambah. Terima kasih!': 'Someone already suggested a camera here. Yours was added. Thank you!', 'Cadangan kamera': 'Camera suggestions', 'Tiada cadangan kamera.': 'No camera suggestions.', '📋 Salin CSV': '📋 Copy CSV', '📋 Baris CSV disalin. Tampal dalam data/kamera-tambahan.csv.': '📋 CSV line copied. Paste it into data/kamera-tambahan.csv.', '✅ Selesai (buang)': '✅ Done (remove)', 'Cadangan dibuang.': 'Suggestion removed.',
@@ -2676,9 +2682,10 @@ function onLongPress(ll) {
   }).catch(() => {}) : null;
 }
 function lpPopup(pl) {
-  return `<b>${esc(pl.title)}</b><br><span class="pop-muted">${esc(pl.sub)}</span><div class="lp-acts">
+  return `<b>${esc(pl.title)}</b><br><span class="pop-muted">${esc(pl.sub)}</span><div class="lp-acts${bolehBiasa() ? ' five' : ''}">
     <button data-lp="go">🚗 Pergi ke sini</button><button data-lp="home">🏠 Simpan sebagai Rumah</button>
-    <button data-lp="work">💼 Simpan sebagai Kerja</button><button data-lp="fav">⭐ Kegemaran</button></div>`;
+    <button data-lp="work">💼 Simpan sebagai Kerja</button><button data-lp="fav">⭐ Kegemaran</button>${
+      bolehBiasa() ? '<button data-lp="biasa">⭐ Laluan biasa: lalu titik ini</button>' : ''}</div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-lp]'); const pl = state.lpPlace;
@@ -2688,7 +2695,8 @@ document.addEventListener('click', async e => {
   // Nama jalan mungkin belum sampai: tunggu sebentar (maks 2.5 s) supaya "Terkini" tidak menyimpan "Lokasi dipilih" + koordinat
   if (pl.named) await Promise.race([pl.named, new Promise(r => setTimeout(r, 2500))]);
   const place = { title: pl.title, sub: pl.sub, lat: pl.lat, lng: pl.lng };
-  if (a === 'go') goTo(place);
+  if (a === 'biasa') saveBiasa(place);
+  else if (a === 'go') goTo(place);
   else if (a === 'fav') { toggleFav(place); }
   else { const p = places(); p[a] = place; savePlaces(p); toast(a === 'home' ? '🏠 Rumah disimpan.' : '💼 Kerja disimpan.'); }
 });
@@ -4012,6 +4020,46 @@ function routeOpts() {
     lang: voiceLang, via: state.via ? { lat: state.via.lat, lng: state.via.lng } : null, mode: S.travel === 'walk' ? 'walk' : 'drive' };
 }
 
+// ---- "Laluan biasa saya": satu titik di jalan pintas pilihan pemandu, disimpan untuk satu destinasi (dalam telefon sahaja).
+// Ditawarkan sebagai kad tambahan; tidak pernah dipilih sendiri oleh app.
+function biasaList() { return getJSON('jk_biasa', []); }
+function biasaFor(dest) { return dest ? biasaList().find(x => samePlace(x.dest, dest)) : null; }
+function bolehBiasa() { return !!state.dest && !state.navigating && S.travel !== 'walk' && document.body.dataset.mode === 'route'; }
+function setBiasa(dest, via) {
+  const list = biasaList().filter(x => !samePlace(x.dest, dest));
+  if (via) list.unshift({ dest: { title: dest.title || '', lat: dest.lat, lng: dest.lng }, via: { lat: via.lat, lng: via.lng } });
+  store.set('jk_biasa', JSON.stringify(list.slice(0, 10)));
+}
+function saveBiasa(pl) {
+  if (!bolehBiasa()) return;
+  setBiasa(state.dest, pl);
+  toast('⭐ Laluan biasa disimpan.');
+  planRoute(state.dest);
+}
+function delBiasa() {
+  if (!state.dest) return;
+  setBiasa(state.dest, null);
+  state.routes = state.routes.filter(r => !r.biasa);
+  if (state.selRoute >= state.routes.length) state.selRoute = 0;
+  drawRoutes(); renderRouteChoices();
+  toast('Laluan biasa dipadam.');
+}
+async function addBiasa(dest, req) {
+  const b = biasaFor(dest);
+  if (!b || state.via || S.travel === 'walk') return;
+  const lama = () => req !== state.routeReq || state.navigating || state.dest !== dest;
+  try {
+    const routes = await call('getRoute', token, { lat: state.me.lat, lng: state.me.lng }, { lat: dest.lat, lng: dest.lng },
+      Object.assign(routeOpts(), { via: b.via }));
+    if (lama() || !routes || !routes.length) return;
+    const r = routes[0];
+    state.routes.push(Object.assign(prepRoute(Object.assign(r, { pts: decodePolyline(r.detail || r.polyline) })), { biasa: b.via }));
+    drawRoutes(); renderRouteChoices();
+  } catch (e) {
+    if (!lama()) toast('Laluan biasa tidak dapat dikira.');
+  }
+}
+
 async function planRoute(dest, silent) {
   if (!state.me) { toast('Lokasi anda belum diketahui.'); return; }
   if (!silent) { stopPreview(); dropPlan(); }
@@ -4048,6 +4096,7 @@ async function planRoute(dest, silent) {
       renderRouteChoices();
       if (canRotate) { cancelAnimationFrame(bearAnim); map.setBearing(0); }
       fitRoute();
+      addBiasa(dest, req);
     }
   } catch (e) {
     if (req !== state.routeReq) return;
@@ -4263,7 +4312,8 @@ function renderRouteChoices() {
     const icons = hz.slice(0, 6).map(h => (TYPES[h.type] || {}).icon || '').join(' ');
     return `<button class="route-card ${i === state.selRoute ? 'sel' : ''}" onclick="pickRoute(${i})">
       <div class="top"><span class="dur">${esc(fmtMin(r.durationSec * myEta()))}${
-        i === best && r.durationSec !== fastest ? '<span class="tag">Elak sesak</span>'
+        r.biasa ? '<span class="tag">⭐ Laluan biasa saya</span>'
+          : i === best && r.durationSec !== fastest ? '<span class="tag">Elak sesak</span>'
           : r.durationSec === fastest && state.routes.length > 1 ? '<span class="tag">Terpantas</span>' : ''}</span>
         <span class="meta">${esc(r.distanceText)}</span></div>
       <div class="meta">Tiba ${clock(Date.now() + r.durationSec * myEta() * 1000)} · melalui ${esc(r.summary || '—')}</div>
@@ -4287,6 +4337,7 @@ function renderRouteChoices() {
     ${tnote ? `<div class="pop-muted" style="margin:2px 4px 4px">${tnote}</div>` : ''}
     ${myEta() !== 1 ? '<div class="pop-muted eta-note" style="margin:2px 4px">🧭 Masa dilaraskan ikut cara anda</div>' : ''}
     <div class="route-list">${cards}</div>
+    ${biasaFor(state.dest) ? '<button class="btn btn-soft" style="width:100%;margin:0 0 6px" onclick="delBiasa()">Padam laluan biasa</button>' : ''}
     ${state.planOpen || state.plan ? `<div class="plan-row"><label for="arriveAt">Nak sampai pukul</label>
       <input type="time" id="arriveAt" value="${esc(state.arriveHhmm || '')}">
       <button class="btn btn-soft" onclick="planDeparture()">Bila bertolak?</button></div>
@@ -4567,6 +4618,8 @@ function startNav() {
       addRecent({ title: d.title || 'Lokasi', sub: d.sub || '', lat: d.lat, lng: d.lng }); }
   state.navigating = true; state.follow = true;
   if (geoLow) startGeo(false);
+  const bv = state.routes[state.selRoute].biasa;
+  if (bv) { state.via = { title: 'Laluan biasa', lat: bv.lat, lng: bv.lng, biasa: true }; renderVia(); }
   state.routePts = state.routes[state.selRoute].pts;
   if (window.__glPrefetch) window.__glPrefetch(state.routePts);   // jubin laluan disimpan awal (peta kekal ada jika isyarat putus)
   state.stepIdx = 0; state.meSeg = 0; state.spoken = {};
@@ -4626,7 +4679,13 @@ function onNavTick() {
 
   // Sampai? Mesti dekat dengan HUJUNG LALUAN (ikut jalan), bukan sekadar dekat secara garis lurus —
   // destinasi mungkin di seberang pembahagi jalan / di belakang bangunan sedangkan jalan masuknya jauh lagi.
-  if (state.via && dist(me, state.via) < 80) reachedVia();
+  if (state.via && dist(me, state.via) < (state.via.biasa ? 100 : 80)) reachedVia();
+  else if (state.via && state.via.biasa) {
+    // Pemandu tidak ikut jalan biasa (makin jauh 800 m dari titiknya): lepaskan, jangan asyik disuruh patah balik
+    const d = dist(me, state.via);
+    state.via.min = Math.min(state.via.min || d, d);
+    if (d > state.via.min + 800) { clearVia(); planRoute(state.dest, true); }
+  }
   if ((me.speed || 0) < 5) { if (!state.stopSince) state.stopSince = Date.now(); } else state.stopSince = 0;
   // Dekat pin dikira sampai hanya jika GPS tepat atau baki laluan pendek (GPS malam / taman boleh tersasar 30 m+)
   const atPin = toDest < 25 && ((me.acc || 0) <= 20 || remaining < 120);
@@ -6150,21 +6209,23 @@ async function addStop(pl) {
 function renderVia() {
   const v = state.via, p = $('viaPill');
   p.classList.toggle('on', !!v);
-  p.textContent = v ? '🛑 ' + v.title + '  ✕' : '';
+  p.textContent = !v ? '' : v.biasa ? '⭐ Laluan biasa ✕' : '🛑 ' + v.title + '  ✕';
   if (state.viaMarker) { state.viaMarker.remove(); state.viaMarker = null; }
-  if (v) state.viaMarker = L.marker([v.lat, v.lng], { icon: L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+  if (v && !v.biasa) state.viaMarker = L.marker([v.lat, v.lng], { icon: L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
     html: '<div style="font-size:28px;line-height:1">🛑</div>' }) }).addTo(map).bindTooltip(esc(v.title));
 }
 function clearVia() { state.via = null; renderVia(); }
 function reachedVia() {
-  const t = state.via.title;
+  const t = state.via.title, senyap = state.via.biasa;
   clearVia();
+  if (senyap) return;   // titik laluan biasa bukan singgahan: tiada suara atau notis
   speak(voiceLang === 'en' ? 'You have reached your stop.' : 'Anda telah tiba di titik singgah.', 'arrive');
   toast('🛑 Tiba di ' + t + '. Navigasi ke destinasi diteruskan.');
 }
 $('viaPill').onclick = () => {
   if (!state.via) return;
-  clearVia(); toast('Titik singgah dibatalkan.');
+  const biasa = state.via.biasa;
+  clearVia(); toast(biasa ? 'Laluan biasa dibatalkan.' : 'Titik singgah dibatalkan.');
   if (state.navigating && state.dest) planRoute(state.dest, true);
 };
 

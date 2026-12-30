@@ -233,3 +233,10 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
   pusing balik selepas 300 m dan nama jalan luar laluan daripada peta vektor (d).
 - Belum teruji di jalan: "Mencari laluan baharu" (tidak tercetus) dan tanda had laju (tiada tanda pada laluan itu). Pemilik dimaklumkan.
 - Digabung tiga hala (asas: IndexUji sebelum 29-c); beza lama antara dua fail tidak disalin.
+
+## 29 Dis 2026: "Laluan biasa saya" (2026.12.29-f, saluran uji)
+- Pemilik mahu jalan pintas Salak Impian. Diuji dahulu di Google Maps: Google boleh lalu terus jalan itu.
+- Tekan lama pada peta semasa panel pilihan laluan → "Laluan biasa: lalu titik ini". Disimpan bagi destinasi itu (`jk_biasa`,
+  dalam telefon sahaja, maks 10, satu arah). Kad "⭐ Laluan biasa saya" ditambah; pemilik memilih sendiri (bukan automatik).
+- Titik dilalui secara senyap (tiada "tiba di titik singgah"). Jika kereta makin jauh > 800 m dari titik, ia dilepaskan.
+- Satu panggilan `getRoute` tambahan setiap carian ke destinasi yang ada laluan biasa. BELUM diuji di telefon.
