@@ -253,3 +253,8 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
   pusing balik. "Mencari laluan baharu" sudah dilihat di jalan (30 Dis, ~1 minit).
 - Kini perjalanan dirakam dalam memori (setiap 30 m). Bila sampai, jika jejak > 150 m dari laluan cadangan, kad "Anda telah tiba"
   menawarkan butang simpan; titik = jejak paling jauh dari cadangan. Hilang jika app dimuat semula. BELUM diuji di jalan.
+
+### Susulan 31 Dis 2026 malam (2026.12.31-b)
+- Butang keluar di jalan (rakaman 22:12) tetapi pemandu tidak sempat tekan sebelum kad hilang (60 s). Kad yang ada butang
+  simpan kini kekal sampai ditekan "Selesai" atau navigasi baharu dimulakan.
+- Rakaman sama: tanda had laju 90 hilang selepas keluar bulatan ke Route 32 (ciri itu kini disahkan di jalan).

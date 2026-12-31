@@ -75,12 +75,15 @@ for (const [nama, ubah, ada] of [['ikut jalan lain → ditawarkan dan disimpan',
         const garis = state.routes[0].pts;
         state.jejak.dest = { lat: 3.2, lng: 101.8 };
         state.jejak.pts = [{ lat: garis[0].lat - 0.01, lng: garis[0].lng }, { lat: garis[0].lat + ubah, lng: garis[0].lng - ubah }];
+        const lama = window.setTimeout; let auto = false;
+        window.setTimeout = (f, ms, ...a) => { if (ms === 60000) auto = true; return lama(f, ms, ...a); };
         arrive();
+        window.setTimeout = lama;
         const nampak = getComputedStyle($('arriveBiasa')).display !== 'none';
         if (nampak) $('arriveBiasa').click();
-        return { nampak, simpan: biasaList().length };
+        return { nampak, simpan: biasaList().length, auto };
       }, ubah);
-      assert.deepStrictEqual(r, { nampak: ada, simpan: ada ? 1 : 0 });
+      assert.deepStrictEqual(r, { nampak: ada, simpan: ada ? 1 : 0, auto: !ada });
       assert.deepStrictEqual(errors, []);
     } finally { await close(); }
   });

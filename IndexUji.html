@@ -4632,6 +4632,7 @@ function startNav() {
   if (!state.routes.length || !state.me) return;
   stopPreview();
   store.del('jk_depart');
+  clearTimeout(state.arriveTimer); $('arriveCard').style.display = 'none';
   // Setiap destinasi yang dinavigasi masuk "Terkini" (dahulu hanya hasil carian) — kecuali Rumah/Kerja (sudah ada butang)
   { const d = state.dest, p = places();
     if (d && isFinite(d.lat) && isFinite(d.lng) && !samePlace(d, p.home) && !samePlace(d, p.work))
@@ -5302,7 +5303,8 @@ function arrive() {
   $('arriveChild').style.display = S.childReminder ? 'block' : 'none';
   fitCard($('arriveCard'));
   clearTimeout(state.arriveTimer);
-  state.arriveTimer = setTimeout(() => { $('arriveCard').style.display = 'none'; }, 60000);
+  // Kad dengan butang simpan kekal sampai ditekan: seminit tidak cukup untuk berhenti dahulu (31 Dis 2026).
+  if (!tadi) state.arriveTimer = setTimeout(() => { $('arriveCard').style.display = 'none'; }, 60000);
 }
 
 function cancelRoute() {
