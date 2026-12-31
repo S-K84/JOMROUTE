@@ -771,6 +771,7 @@ body.calm[data-mode="nav"] #btnShareTrip { opacity:0; pointer-events:none; }
     <div class="q"><span style="font-size:34px">🏁</span><span><div>Anda telah tiba!</div>
       <div id="arriveText" style="font-size:16px; font-weight:600; color:var(--muted); margin-top:4px"></div></span></div>
     <div id="arriveChild" style="display:none; margin-top:10px; font-weight:700">👶 Jangan lupa periksa tempat duduk belakang</div>
+    <button class="btn btn-soft" id="arriveBiasa" style="display:none; width:100%; margin-top:12px">⭐ Simpan jalan tadi sebagai laluan biasa</button>
     <div class="btns"><button class="btn btn-soft" id="arriveResume">Belum sampai? Teruskan</button>
       <button class="btn btn-accent" id="arriveDone">Selesai</button></div>
   </div>
@@ -2070,6 +2071,7 @@ const EN = {
   '⭐ Laluan biasa saya': '⭐ My usual route', 'Padam laluan biasa': 'Delete usual route', 'Laluan biasa dipadam.': 'Usual route deleted.',
   'Laluan biasa tidak dapat dikira.': 'Could not calculate your usual route.', '⭐ Laluan biasa ✕': '⭐ Usual route ✕',
   'Laluan biasa dibatalkan.': 'Usual route cancelled.',
+  '⭐ Simpan jalan tadi sebagai laluan biasa': '⭐ Save that way as my usual route',
   // Pentadbir
   'Tersimpan': 'Saved', 'Anda sudah mencadang kamera di sini.': 'You have already suggested a camera here.', 'Senarai cadangan penuh. Cuba lagi nanti.': 'The suggestion list is full. Try again later.', 'Cadangan tidak dijumpai.': 'Suggestion not found.',
   '📷 Cadang kamera di sini': '📷 Suggest a camera here', 'Cadangan kamera dihantar. Pemilik akan menyemaknya. Terima kasih! 🙏': 'Camera suggestion sent. The owner will review it. Thank you! 🙏', 'Seseorang sudah mencadang kamera di sini. Cadangan anda ditambah. Terima kasih!': 'Someone already suggested a camera here. Yours was added. Thank you!', 'Cadangan kamera': 'Camera suggestions', 'Tiada cadangan kamera.': 'No camera suggestions.', '📋 Salin CSV': '📋 Copy CSV', '📋 Baris CSV disalin. Tampal dalam data/kamera-tambahan.csv.': '📋 CSV line copied. Paste it into data/kamera-tambahan.csv.', '✅ Selesai (buang)': '✅ Done (remove)', 'Cadangan dibuang.': 'Suggestion removed.',
@@ -4044,6 +4046,24 @@ function delBiasa() {
   drawRoutes(); renderRouteChoices();
   toast('Laluan biasa dipadam.');
 }
+// Jejak perjalanan (dalam memori sahaja): bila sampai, jika pemandu ikut jalan lain daripada cadangan, jalan itu boleh disimpan.
+function rakamJejak(me) {
+  const j = state.jejak; if (!j || (me.acc || 0) > 50 || j.pts.length >= 3000) return;
+  const last = j.pts[j.pts.length - 1];
+  if (!last || dist(me, last) >= 30) j.pts.push({ lat: me.lat, lng: me.lng });
+}
+/** Titik jejak yang paling jauh dari laluan cadangan (> 150 m, bukan dekat mula / destinasi); null jika ikut cadangan. */
+function titikJalanTadi() {
+  const j = state.jejak; if (!j || !j.pts.length || !j.dest) return null;
+  let via = null, jauh = 150;
+  j.pts.forEach(p => {
+    if (dist(p, j.pts[0]) < 200 || dist(p, j.dest) < 200) return;
+    const off = locate(p, j.rute, 0).off;
+    if (off > jauh) { jauh = off; via = p; }
+  });
+  return via;
+}
+
 async function addBiasa(dest, req) {
   const b = biasaFor(dest);
   if (!b || state.via || S.travel === 'walk') return;
@@ -4618,6 +4638,8 @@ function startNav() {
       addRecent({ title: d.title || 'Lokasi', sub: d.sub || '', lat: d.lat, lng: d.lng }); }
   state.navigating = true; state.follow = true;
   if (geoLow) startGeo(false);
+  state.jejak = S.travel !== 'walk' && !state.via && !state.routes[state.selRoute].biasa
+    ? { rute: state.routes[state.selRoute], dest: state.dest, pts: [] } : null;
   const bv = state.routes[state.selRoute].biasa;
   if (bv) { state.via = { title: 'Laluan biasa', lat: bv.lat, lng: bv.lng, biasa: true }; renderVia(); }
   state.routePts = state.routes[state.selRoute].pts;
@@ -4660,6 +4682,7 @@ function onNavTick() {
   const r = state.routes[state.selRoute]; if (!r || !state.me) return;
   if (state.familyWait === state.navId && !askBusy()) offerTellFamily();
   const me = state.me;
+  rakamJejak(me);
   // Cari kedudukan hanya di sekitar kedudukan terakhir (maks ~400 m ke hadapan, atau lebih jika laju).
   // Tanpa had ini, laluan yang berpusing melalui lorong & kembali dekat kenderaan boleh disangka "hujung laluan".
   // Cari kedudukan hanya sejauh yang mungkin dilalui sejak bacaan lepas (+4 s, min 150 m). Di taman perumahan laluan
@@ -5266,6 +5289,10 @@ function arrive() {
   if (state.share) shareArrived();
   learnTrip();
   state.arrivedDest = state.dest;
+  const tadi = titikJalanTadi();
+  state.jalanTadi = tadi ? { dest: state.dest, via: tadi } : null;
+  state.jejak = null;
+  $('arriveBiasa').style.display = tadi ? 'block' : 'none';
   speak(VOICE[voiceLang].arrive + (S.childReminder ? ' ' + VOICE[voiceLang].child : ''), 'arrive');
   setS('trips', (Number(S.trips) || 0) + 1);
   try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
@@ -6495,6 +6522,12 @@ function setHeadingUp(v) {
   toast(v ? '🧭 Peta ikut arah perjalanan' : '🧭 Utara di atas');
   recenter();
 }
+$('arriveBiasa').onclick = () => {
+  const j = state.jalanTadi; if (!j) return;
+  setBiasa(j.dest, j.via); state.jalanTadi = null;
+  $('arriveBiasa').style.display = 'none';
+  toast('⭐ Laluan biasa disimpan.');
+};
 $('arriveDone').onclick = () => { $('arriveCard').style.display = 'none'; };
 // Disangka sampai terlalu awal → sambung navigasi ke destinasi yang sama
 $('arriveResume').onclick = () => {

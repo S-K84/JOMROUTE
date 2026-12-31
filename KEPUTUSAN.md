@@ -247,3 +247,9 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
 - Sebab telefon tidak memuatkan data lama dahulu BELUM diketahui. `savePrefs` kini mengekalkan Rumah/Kerja/Kegemaran lama
   jika data masuk tiada ketiga-tiganya. Had: sesiapa yang sengaja membuang kesemuanya akan melihatnya kembali;
   "Padam data" (`deletePrefs`) tetap memadam. Tetapan lain masih boleh ditimpa.
+
+## 31 Dis 2026: "Simpan jalan tadi" bila sampai (2026.12.31-a, saluran uji)
+- Rakaman: pemandu tekan lama semasa memandu (butang laluan biasa hanya ada pada panel laluan) sambil app berulang kali suruh
+  pusing balik. "Mencari laluan baharu" sudah dilihat di jalan (30 Dis, ~1 minit).
+- Kini perjalanan dirakam dalam memori (setiap 30 m). Bila sampai, jika jejak > 150 m dari laluan cadangan, kad "Anda telah tiba"
+  menawarkan butang simpan; titik = jejak paling jauh dari cadangan. Hilang jika app dimuat semula. BELUM diuji di jalan.

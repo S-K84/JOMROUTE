@@ -62,3 +62,26 @@ test('IndexUji.html: tidak ikut laluan biasa → titik dilepaskan; boleh dipadam
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+// 31 Dis 2026 (rakaman pemilik): tekan lama semasa memandu tidak memberi butang. Kini ditawarkan bila sampai.
+for (const [nama, ubah, ada] of [['ikut jalan lain → ditawarkan dan disimpan', 0.006, true], ['ikut cadangan → tidak ditawarkan', 0, false]]) {
+  test('IndexUji.html: bila sampai, ' + nama, async () => {
+    const { page, errors, close } = await open('IndexUji.html');
+    try {
+      await start(page);
+      const r = await page.evaluate(async ubah => {
+        const w = ms => new Promise(r => setTimeout(r, ms));
+        startNav(); await w(100);
+        const garis = state.routes[0].pts;
+        state.jejak.dest = { lat: 3.2, lng: 101.8 };
+        state.jejak.pts = [{ lat: garis[0].lat - 0.01, lng: garis[0].lng }, { lat: garis[0].lat + ubah, lng: garis[0].lng - ubah }];
+        arrive();
+        const nampak = getComputedStyle($('arriveBiasa')).display !== 'none';
+        if (nampak) $('arriveBiasa').click();
+        return { nampak, simpan: biasaList().length };
+      }, ubah);
+      assert.deepStrictEqual(r, { nampak: ada, simpan: ada ? 1 : 0 });
+      assert.deepStrictEqual(errors, []);
+    } finally { await close(); }
+  });
+}
