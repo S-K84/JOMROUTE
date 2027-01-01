@@ -264,3 +264,10 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
   laluan biasa terus ke Kampung Labu Lanjut. Kini, jika kiraan semula tiba-tiba > 800 m lebih pendek, titik = kedudukan ketika
   itu (di atas jalan pintas); "paling jauh" hanya sandaran. Laluan yang tersimpan lama diganti bila disimpan semula.
 - Nota: panel laluan di telefon tidak boleh ditarik turun; guna "Preview" untuk melihat garisan penuh.
+
+## 1 Jan 2027: nama & tetapan ditimpa pelayar kosong (2027.01.01-b)
+- Pembaikan 30 Dis hanya melindungi Rumah/Kerja/Kegemaran. Telefon dengan storan kosong menghantar nama "Pemandu" dan tetapan
+  asal (termasuk peringatan tempat duduk belakang = mati). Kini server kekalkan nama & tetapan lama jika `trips` jatuh ke 0
+  (atau berkurang tanpa nama). Baris pemilik dipulihkan daripada sandaran 28 Dis.
+- BELUM diketahui: kenapa storan telefon kosong / tetapan server tidak dimuat sebelum disimpan. "Laluan biasa" (`jk_biasa`)
+  hanya dalam telefon, jadi turut hilang jika storan kosong.
