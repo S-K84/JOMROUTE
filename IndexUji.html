@@ -6629,6 +6629,8 @@ function schedulePrefsSave(segera) {
 /** Pulihkan data dari server jika lebih baharu daripada data dalam telefon (cth. iPhone yang membuang storan). */
 function applyPrefs(p) {
   const localT = Number(store.get('jk_prefs_t')) || 0;
+  // Nama hilang dari telefon tetapi server ada: pulihkan walaupun data telefon "lebih baharu"
+  if (p && p.name && !userName) { userName = p.name; store.set('jk_name', userName); }
   if (!p || localT >= Number(p.t)) return false;
   applyingPrefs = true;
   try {
@@ -6704,7 +6706,8 @@ async function loadPrefsNow() {
     prefsRetry = setTimeout(loadPrefsNow, 30000);  // cuba lagi; simpanan kekal disekat
   }
   endLangWait();
-  askNameIfNeeded();
+  // Hanya bila server sudah menjawab: muat yang gagal tidak bermakna pengguna baharu (1 Jan 2027).
+  if (prefsReady) askNameIfNeeded();
 }
 window.addEventListener('online', () => setTimeout(loadPrefsNow, 500));
 // ---- Pindah data bila Google menukar ID akaun (setiap 30 hari). Server hanya menawarkan jika ID lama ada data dan
@@ -6763,7 +6766,7 @@ call('getSession', prevToken, pendingOld).then(async s => {
   maybeSendLocation(); refresh(); flushQueue(); updateStreet();
 }).catch(e => {
   if (TRACK) { $('trackTitle').textContent = 'Tidak dapat memuatkan'; $('trackSub').textContent = e.message || String(e); return; }
-  askNameIfNeeded(); toast(isNetErr(e) ? '📵 Tiada liputan.' : (e.message || e));
+  endLangWait(); toast(isNetErr(e) ? '📵 Tiada liputan.' : (e.message || e));
 });
 renderNet();
 if (TRACK) document.body.dataset.mode = 'track';
