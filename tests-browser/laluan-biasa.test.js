@@ -88,3 +88,27 @@ for (const [nama, ubah, ada] of [['ikut jalan lain → ditawarkan dan disimpan',
     } finally { await close(); }
   });
 }
+
+// 1 Jan 2027 (rakaman Preview): titik "paling jauh" jatuh sebelum belokan, jadi laluan biasa terus ke selatan.
+// Kini titik = tempat kiraan semula tiba-tiba jadi jauh lebih pendek (3.7 km → 540 m dalam tiga perjalanan).
+for (const [nama, lebih, ada] of [['jauh lebih pendek → titik di situ', 3000, true], ['lebih kurang sama → tiada', 100, false]]) {
+  test('IndexUji.html: kiraan semula ' + nama, async () => {
+    const { page, errors, close } = await open('IndexUji.html');
+    try {
+      await start(page);
+      const r = await page.evaluate(async lebih => {
+        const w = ms => new Promise(r => setTimeout(r, ms));
+        startNav(); await w(100);
+        const me = { lat: state.me.lat, lng: state.me.lng };
+        state.jejak.baki = state.routes[0].total + lebih;
+        await planRoute(state.dest, true);
+        state.jejak.dest = { lat: 3.2, lng: 101.8 };
+        state.jejak.pts = [me];
+        const t = titikJalanTadi();
+        return !!t && t.lat === me.lat && t.lng === me.lng;
+      }, lebih);
+      assert.strictEqual(r, ada);
+      assert.deepStrictEqual(errors, []);
+    } finally { await close(); }
+  });
+}

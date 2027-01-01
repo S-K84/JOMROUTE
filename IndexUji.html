@@ -4052,9 +4052,15 @@ function rakamJejak(me) {
   const last = j.pts[j.pts.length - 1];
   if (!last || dist(me, last) >= 30) j.pts.push({ lat: me.lat, lng: me.lng });
 }
+/** Kiraan semula yang tiba-tiba jauh lebih pendek = pemandu sudah memotong ikut jalan yang Google tidak rancang. */
+function kesanPotong(asal, jarakBaharu) {
+  const j = state.jejak;
+  if (j && j.baki - jarakBaharu > 800) j.potong = asal;
+}
 /** Titik jejak yang paling jauh dari laluan cadangan (> 150 m, bukan dekat mula / destinasi); null jika ikut cadangan. */
 function titikJalanTadi() {
   const j = state.jejak; if (!j || !j.pts.length || !j.dest) return null;
+  if (j.potong) return j.potong;   // titik di jalan pintas itu sendiri (31 Dis: titik "paling jauh" jatuh sebelum belokan)
   let via = null, jauh = 150;
   j.pts.forEach(p => {
     if (dist(p, j.pts[0]) < 200 || dist(p, j.dest) < 200) return;
@@ -4097,6 +4103,7 @@ async function planRoute(dest, silent) {
   }
   const req = state.routeReq = (state.routeReq || 0) + 1;
   try {
+    const asal = { lat: state.me.lat, lng: state.me.lng };
     const ask = () => call('getRoute', token, { lat: state.me.lat, lng: state.me.lng }, { lat: dest.lat, lng: dest.lng },
       routeOpts());
     const routes = silent ? await hedged(ask, HEDGE_MS) : await ask();   // senyap = kiraan semula semasa navigasi
@@ -4108,6 +4115,7 @@ async function planRoute(dest, silent) {
     state.selRoute = navigating() ? 0 : bestRouteIdx();
     drawRoutes();
     if (state.navigating) {
+      kesanPotong(asal, state.routes[0].total);
       resetNavRoute();
       onNavTick();
     } else if (state.autoStart) {
@@ -4700,6 +4708,7 @@ function onNavTick() {
   const offLimit = Math.max(60, Math.min(150, (me.acc || 0) * 1.5));
   if (loc.off <= offLimit) state.maxAlong = Math.max(state.maxAlong || 0, loc.along);   // hanya bacaan yang di atas laluan
   const toDest = dist(me, state.dest), remaining = r.total - loc.along;
+  if (state.jejak) state.jejak.baki = remaining;
 
   // Sampai? Mesti dekat dengan HUJUNG LALUAN (ikut jalan), bukan sekadar dekat secara garis lurus —
   // destinasi mungkin di seberang pembahagi jalan / di belakang bangunan sedangkan jalan masuknya jauh lagi.
