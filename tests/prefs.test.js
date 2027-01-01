@@ -39,3 +39,19 @@ test('pelayar kosong tidak memadam Rumah / Kerja / Kegemaran di server (30 Dis 2
   ctx.savePrefs('g_A', JSON.stringify({ t: 4000, places: null }));
   assert.strictEqual(ctx.loadPrefs('g_A').places, null);
 });
+
+test('pelayar kosong tidak menimpa nama & tetapan di server (1 Jan 2027)', () => {
+  const { ctx } = loadCode();
+  const baca = () => { const p = ctx.loadPrefs('g_A'); return [p.name, p.settings.childReminder, p.settings.trips, p.hidden]; };
+  const sama = x => assert.deepStrictEqual(JSON.parse(JSON.stringify(baca())), x);
+  const hantar = (t, name, childReminder, trips, hidden) =>
+    ctx.savePrefs('g_A', JSON.stringify({ t, name, hidden, settings: { childReminder, trips } }));
+  hantar(1000, 'Sufi', true, 72, true);
+  hantar(2000, 'Pemandu', false, 0, false);   // storan kosong
+  sama(['Sufi', true, 72, true]);
+  assert.strictEqual(ctx.loadPrefs('g_A').t, 2001);
+  hantar(3000, '', false, 1, false);          // storan kosong, sudah sekali memandu
+  sama(['Sufi', true, 72, true]);
+  hantar(4000, 'Baharu', false, 72, false);   // perubahan biasa tetap disimpan
+  sama(['Baharu', false, 72, false]);
+});

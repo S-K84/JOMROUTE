@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2027.01.01-a';
+const APP_VERSION = '2027.01.01-b';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1240,7 +1240,11 @@ function savePrefs(token, json) {
       const idx = sh.getRange(2, 1, last - 1, 1).getValues().findIndex(v => v[0] === userId);
       if (idx >= 0) rowNum = idx + 2;
     }
-    if (rowNum > 0) keepPlaces_(data, sh.getRange(rowNum, 2).getValue());
+    if (rowNum > 0) {
+      const lama = sh.getRange(rowNum, 2).getValue();
+      keepSettings_(data, lama);
+      keepPlaces_(data, lama);
+    }
     const out = protectCell_(JSON.stringify(data));
     if (rowNum > 0) sh.getRange(rowNum, 2, 1, 2).setValues([[out, new Date()]]);
     else if (last - 1 < CONFIG.MAX_PREFS_ROWS) sh.appendRow([userId, out, new Date()]);
@@ -1248,6 +1252,23 @@ function savePrefs(token, json) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Pelayar kosong juga menghantar nama & tetapan asal (1 Jan 2027: peringatan tempat duduk belakang jadi mati).
+ * Tandanya: bilangan perjalanan (`trips`, hanya bertambah) jatuh ke 0, atau berkurang tanpa nama. Yang lama dikekalkan.
+ */
+function keepSettings_(data, oldJson) {
+  let old;
+  try { old = cleanPrefs_(JSON.parse(String(oldJson))); } catch (e) { return; }
+  const tanpaNama = !data.name || data.name === 'Pemandu';
+  const baru = Number(data.settings.trips) || 0, dulu = Number(old.settings.trips) || 0;
+  const kosong = baru < dulu && (tanpaNama || baru === 0);
+  const namaHilang = old.name && old.name !== 'Pemandu' && (!data.name || (kosong && tanpaNama));
+  if (!kosong && !namaHilang) return;
+  if (namaHilang) data.name = old.name;
+  if (kosong) { data.settings = old.settings; data.hidden = old.hidden; data.voice = old.voice; }
+  data.t += 1;
 }
 
 /**
