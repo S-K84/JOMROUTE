@@ -271,3 +271,7 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
   (atau berkurang tanpa nama). Baris pemilik dipulihkan daripada sandaran 28 Dis.
 - BELUM diketahui: kenapa storan telefon kosong / tetapan server tidak dimuat sebelum disimpan. "Laluan biasa" (`jk_biasa`)
   hanya dalam telefon, jadi turut hilang jika storan kosong.
+
+### Kad "Selamat datang" pada pengguna lama (2027.01.01-c, saluran uji)
+- Muncul sekali semasa membuka versi uji walaupun server ada data; puncanya tidak disahkan. Kini kad hanya muncul selepas
+  `loadPrefs` berjaya, dan nama yang hilang dari telefon dipulihkan dari server walaupun `jk_prefs_t` telefon lebih baharu.

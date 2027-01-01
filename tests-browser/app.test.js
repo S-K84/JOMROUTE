@@ -2063,3 +2063,28 @@ for (const file of FILES) test(`${file}: kad kamera besar (jarak berkurang, hila
     assert.deepStrictEqual(errors, []);
   } finally { await close(); }
 });
+
+// 1 Jan 2027 (tangkap skrin pemilik): kad "Selamat datang" muncul pada pengguna lama semasa membuka versi uji.
+test('IndexUji.html: "Selamat datang" tidak muncul bila muat gagal; nama dipulihkan dari server', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    const r = await page.evaluate(async () => {
+      const kad = () => getComputedStyle(document.getElementById('nameModal')).display !== 'none';
+      const cuba = async (loadPrefs) => {
+        window.__override = { loadPrefs };
+        prefsReady = false; userName = null; document.getElementById('nameModal').style.display = 'none';
+        await loadPrefsNow();
+        clearTimeout(prefsRetry);
+        return [kad(), userName];
+      };
+      localStorage.setItem('jk_prefs_t', '100');
+      return {
+        gagal: await cuba(() => { throw new Error('Lambat'); }),
+        baharu: await cuba(() => null),
+        namaHilang: await cuba(() => ({ t: 1, name: 'Ali Lama', settings: {} }))
+      };
+    });
+    assert.deepStrictEqual(r, { gagal: [false, null], baharu: [true, null], namaHilang: [false, 'Ali Lama'] });
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
