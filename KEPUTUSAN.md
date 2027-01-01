@@ -258,3 +258,9 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
 - Butang keluar di jalan (rakaman 22:12) tetapi pemandu tidak sempat tekan sebelum kad hilang (60 s). Kad yang ada butang
   simpan kini kekal sampai ditekan "Selesai" atau navigasi baharu dimulakan.
 - Rakaman sama: tanda had laju 90 hilang selepas keluar bulatan ke Route 32 (ciri itu kini disahkan di jalan).
+
+### Susulan 1 Jan 2027 (2027.01.01-a)
+- Preview: titik yang dipilih secara "paling jauh dari cadangan" jatuh di Jln Indah Puteri sebelum belokan ke SI 3/1, jadi
+  laluan biasa terus ke Kampung Labu Lanjut. Kini, jika kiraan semula tiba-tiba > 800 m lebih pendek, titik = kedudukan ketika
+  itu (di atas jalan pintas); "paling jauh" hanya sandaran. Laluan yang tersimpan lama diganti bila disimpan semula.
+- Nota: panel laluan di telefon tidak boleh ditarik turun; guna "Preview" untuk melihat garisan penuh.
