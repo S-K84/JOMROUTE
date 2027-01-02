@@ -55,3 +55,18 @@ test('pelayar kosong tidak menimpa nama & tetapan di server (1 Jan 2027)', () =>
   hantar(4000, 'Baharu', false, 72, false);   // perubahan biasa tetap disimpan
   sama(['Baharu', false, 72, false]);
 });
+
+test('laluan biasa disimpan di server; app biasa & telefon kosong tidak memadamnya (2 Jan 2027)', () => {
+  const { ctx } = loadCode();
+  const b = [{ dest: { title: 'Rumah', lat: 2.805, lng: 101.7135 }, via: { lat: 2.804, lng: 101.709 } }];
+  const baca = () => JSON.parse(JSON.stringify(ctx.loadPrefs('g_A').biasa));
+  const hantar = x => ctx.savePrefs('g_A', JSON.stringify(Object.assign({ name: 'Sufi', settings: { trips: 72 } }, x)));
+  hantar({ t: 1000, biasa: b.concat([{ dest: { lat: 999, lng: 0 }, via: {} }]) });
+  assert.deepStrictEqual(baca(), b);
+  hantar({ t: 2000 });                                              // app biasa: medan tiada
+  assert.deepStrictEqual(baca(), b);
+  hantar({ t: 3000, name: 'Pemandu', settings: { trips: 0 }, biasa: [] });   // storan kosong
+  assert.deepStrictEqual(baca(), b);
+  hantar({ t: 4000, biasa: [] });                                   // dipadam sendiri
+  assert.deepStrictEqual(baca(), []);
+});

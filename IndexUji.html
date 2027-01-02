@@ -1521,7 +1521,7 @@ const SUBTYPES = {
 // Storan tempatan dengan sandaran memori. iPhone sering menyekat/membuang localStorage dalam iframe Apps Script,
 // jadi data penting juga disegerak ke server (lihat "Segerak data pengguna").
 const memStore = {};
-const SYNC_KEYS = ['jk_name', 'jk_settings', 'jk_places', 'jk_voice', 'jk_sound', 'jk_hidden', 'jk_tol', 'jk_headup', 'jk_geook'];
+const SYNC_KEYS = ['jk_name', 'jk_settings', 'jk_places', 'jk_voice', 'jk_sound', 'jk_hidden', 'jk_tol', 'jk_headup', 'jk_geook', 'jk_biasa'];
 const store = {
   get(k) {
     try { const v = localStorage.getItem(k); if (v != null) return v; } catch (e) { /* disekat */ }
@@ -4031,6 +4031,7 @@ function setBiasa(dest, via) {
   const list = biasaList().filter(x => !samePlace(x.dest, dest));
   if (via) list.unshift({ dest: { title: dest.title || '', lat: dest.lat, lng: dest.lng }, via: { lat: via.lat, lng: via.lng } });
   store.set('jk_biasa', JSON.stringify(list.slice(0, 10)));
+  schedulePrefsSave(true);   // terus ke server: app mungkin ditutup sejurus selepas sampai
 }
 function saveBiasa(pl) {
   if (!bolehBiasa()) return;
@@ -6613,7 +6614,7 @@ function buildPrefs() {
   const p = places();
   return { t: Date.now(), name: userName || '', settings: S, voice: voiceLang, sound: soundOn, hidden: hidden,
     tol: store.get('jk_tol') === '1', headup: state.headingUp,
-    geoOk: store.get('jk_geook') === '1',
+    geoOk: store.get('jk_geook') === '1', biasa: biasaList(),
     places: S.syncPlaces ? { home: p.home, work: p.work, favs: p.favs || [], recent: (p.recent || []).slice(0, 8) } : null };
 }
 function schedulePrefsSave(segera) {
@@ -6650,6 +6651,7 @@ function applyPrefs(p) {
       cur.recent = rec.slice(0, 8);
       store.set('jk_places', JSON.stringify(cur));
     }
+    if (Array.isArray(p.biasa)) store.set('jk_biasa', JSON.stringify(p.biasa));   // storan iPhone dibuang bila app ditutup
     voiceLang = p.voice === 'en' ? 'en' : 'ms'; store.set('jk_voice', voiceLang); setUiLang(voiceLang);
     setSound(p.sound !== false);
     hidden = p.hidden === true; store.set('jk_hidden', hidden ? '1' : '0');

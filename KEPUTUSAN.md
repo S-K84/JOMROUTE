@@ -275,3 +275,9 @@ jalan yang sama kekal 1 km. Belum disahkan di telefon.
 ### Kad "Selamat datang" pada pengguna lama (2027.01.01-c, saluran uji)
 - Muncul sekali semasa membuka versi uji walaupun server ada data; puncanya tidak disahkan. Kini kad hanya muncul selepas
   `loadPrefs` berjaya, dan nama yang hilang dari telefon dipulihkan dari server walaupun `jk_prefs_t` telefon lebih baharu.
+
+### Laluan biasa hilang sebelum petang (2027.01.02-a, saluran uji)
+- Disimpan 08:39 ("Laluan biasa disimpan"), tiada lagi pada 18:50 (butang "Padam laluan biasa" tidak muncul). Diagnostik
+  menu menunjukkan `bendera semasa buka=tiada`: iPhone pemilik membuang storan app antara sesi.
+- Kini `jk_biasa` disegerakkan ke server (`biasa` dalam DataPengguna), dihantar terus selepas disimpan. App biasa tidak
+  menghantar medan itu, jadi server mengekalkan yang lama.
