@@ -7,7 +7,7 @@
 
 // Versi aplikasi — SATU-SATUNYA tempat versi ditulis. Ia disuntik ke Index.html oleh doGet() (menu ☰ & skrin ralat).
 // Naikkan setiap kali kod berubah supaya mudah semak telefon sudah guna kod terkini.
-const APP_VERSION = '2027.01.01-c';
+const APP_VERSION = '2027.01.02-a';
 
 const CONFIG = {
   // ttlMin = berapa minit laporan kekal aktif sebelum luput
@@ -1207,8 +1207,21 @@ function cleanPrefs_(p) {
       recent: (Array.isArray(pl.recent) ? pl.recent : []).slice(0, 8).map(cleanPlace_).filter(Boolean) } : null,
     voice: p.voice === 'en' ? 'en' : 'ms',
     sound: p.sound !== false, hidden: p.hidden === true, tol: p.tol === true, headup: p.headup !== false,
-    geoOk: p.geoOk === true   // lokasi pernah dibenarkan: kad penerangan tidak dipaparkan lagi walaupun iPhone membuang storan
+    geoOk: p.geoOk === true,  // lokasi pernah dibenarkan: kad penerangan tidak dipaparkan lagi walaupun iPhone membuang storan
+    biasa: Array.isArray(p.biasa) ? p.biasa.slice(0, 10).map(cleanBiasa_).filter(Boolean) : null  // null = app tidak menghantarnya
   };
+}
+
+/** Laluan biasa: destinasi + satu titik lalu. */
+function cleanBiasa_(b) {
+  const dest = cleanPlace_(b && b.dest), via = cleanPlace_(b && b.via);
+  return dest && via ? { dest: { title: dest.title, lat: dest.lat, lng: dest.lng }, via: { lat: via.lat, lng: via.lng } } : null;
+}
+
+/** App biasa tidak menghantar laluan biasa, dan telefon yang kosong tidak boleh memadamnya. */
+function keepBiasa_(data, oldJson, kosong) {
+  if (data.biasa && (data.biasa.length || !kosong)) return;
+  try { data.biasa = cleanPrefs_(JSON.parse(String(oldJson))).biasa; } catch (e) { /* tiada data lama */ }
 }
 
 function loadPrefs(token) {
@@ -1242,7 +1255,7 @@ function savePrefs(token, json) {
     }
     if (rowNum > 0) {
       const lama = sh.getRange(rowNum, 2).getValue();
-      keepSettings_(data, lama);
+      keepBiasa_(data, lama, keepSettings_(data, lama));
       keepPlaces_(data, lama);
     }
     const out = protectCell_(JSON.stringify(data));
@@ -1265,10 +1278,11 @@ function keepSettings_(data, oldJson) {
   const baru = Number(data.settings.trips) || 0, dulu = Number(old.settings.trips) || 0;
   const kosong = baru < dulu && (tanpaNama || baru === 0);
   const namaHilang = old.name && old.name !== 'Pemandu' && (!data.name || (kosong && tanpaNama));
-  if (!kosong && !namaHilang) return;
+  if (!kosong && !namaHilang) return false;
   if (namaHilang) data.name = old.name;
   if (kosong) { data.settings = old.settings; data.hidden = old.hidden; data.voice = old.voice; }
   data.t += 1;
+  return kosong;
 }
 
 /**

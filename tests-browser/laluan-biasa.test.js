@@ -112,3 +112,22 @@ for (const [nama, lebih, ada] of [['jauh lebih pendek → titik di situ', 3000, 
     } finally { await close(); }
   });
 }
+
+// 2 Jan 2027 (rakaman pemilik): disimpan pagi, hilang petang kerana iPhone membuang storan bila app ditutup.
+test('IndexUji.html: laluan biasa dihantar ke server dan dipulihkan bila storan telefon kosong', async () => {
+  const { page, errors, close } = await open('IndexUji.html');
+  try {
+    await start(page);
+    const r = await page.evaluate(async () => {
+      prefsReady = true;
+      setBiasa(state.dest, { lat: 3.17, lng: 101.75 });
+      const dihantar = buildPrefs().biasa;
+      localStorage.removeItem('jk_biasa'); delete memStore.jk_biasa;
+      localStorage.removeItem('jk_prefs_t'); delete memStore.jk_prefs_t;
+      applyPrefs({ t: 5, name: 'Ali', settings: {}, biasa: dihantar });
+      return { dihantar: dihantar && dihantar.length, pulih: !!biasaFor(state.dest) };
+    });
+    assert.deepStrictEqual(r, { dihantar: 1, pulih: true });
+    assert.deepStrictEqual(errors, []);
+  } finally { await close(); }
+});
